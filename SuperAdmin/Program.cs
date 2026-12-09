@@ -66,6 +66,8 @@ builder.Services.AddScoped<ConfigStore>();
 builder.Services.AddScoped<MenuStore>();
 builder.Services.AddScoped<CompanyDetailsStore>();
 builder.Services.AddScoped<NewCompanyStore>();
+builder.Services.AddScoped<MasterStore>();
+builder.Services.AddScoped<DashboardStore>();
 builder.Services.AddScoped<WebsiteStore>();
 builder.Services.AddScoped<DatabaseNamesStore>();
 builder.Services.AddSingleton<SettingsCatalog>();

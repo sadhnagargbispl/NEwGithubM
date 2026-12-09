@@ -14,7 +14,7 @@
 
 <div class="card">
     <ol class="card-pad stack small muted" style="margin:0; padding-left:34px">
-        <li><strong>Database:</strong> tick <em>Make the database copy for me</em> and Super Admin copies the source company's database under the new name - or make the copy yourself on the SQL server and leave it unticked.</li>
+        <li><strong>Databases (in “Connection”):</strong> MLM Module + Inventory Module. Tick <em>Make the MLM database copy for me</em> and Super Admin copies the source company's MLM database under the new name - or make the copies yourself on the SQL server.</li>
         <li><strong>Fill the boxes</strong> and press <em>Check</em>. Nothing is saved yet - you see exactly what will be done.</li>
         <li>Press <em>Add company</em>. Then fill its name, address and GST in Company details.</li>
     </ol>
@@ -39,16 +39,6 @@
             <span class="faint small">Next free number is filled in. The panels and settings use this ID.</span>
         </label>
         <label class="field">
-            <span>New database name</span>
-            <input name="NewDatabase" class="input mono" value="@f.NewDatabase" maxlength="128" required autocapitalize="off" spellcheck="false" />
-            <span class="faint small">A new name if Super Admin makes the copy; otherwise the copy you made, on the same server as the source company's database.</span>
-        </label>
-        <label class="field wide row" style="gap:8px; align-items:flex-start">
-            <input type="checkbox" name="MakeCopy" value="true" checked="@f.MakeCopy" />
-            <input type="hidden" name="MakeCopy" value="false" />
-            <span><strong>Make the database copy for me</strong> <span class="faint small">(full copy of the source company's database, including its members and business data)</span></span>
-        </label>
-        <label class="field">
             <span>Company name</span>
             <input name="Name" class="input" value="@f.Name" maxlength="200" required />
         </label>
@@ -56,6 +46,87 @@
             <span>Website address</span>
             <input name="Url" class="input mono" value="@f.Url" maxlength="300" required placeholder="e.g. dv9wellness.com" autocapitalize="off" spellcheck="false" />
             <span class="faint small">The address the panels open on - written the same way as for other companies@(plan?.SourceUrl is { Length: > 0 } su ? $" (source: {su})" : "").</span>
+        </label>
+
+        <h2 class="wide" style="margin:12px 0 0; font-size:1rem">Company master</h2>
+        <label class="field wide">
+            <span>Company address</span>
+            <input name="Address" class="input" value="@f.Address" maxlength="150" required />
+        </label>
+        <label class="field">
+            <span>Pin code</span>
+            <input name="Pincode" class="input mono" value="@f.Pincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required />
+        </label>
+        <label class="field">
+            <span>State</span>
+            <select name="StateId" id="nc-state" class="input" required>
+                <option value="">- choose state -</option>
+                @foreach (var s in Model.States)
+                {
+                    <option value="@s.Code" selected="@(s.Code == f.StateId)">@s.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>City</span>
+            <select name="City" id="nc-city" class="input" required data-selected="@f.City">
+                <option value="">- choose state first -</option>
+            </select>
+        </label>
+        <label class="field">
+            <span>Logo</span>
+            <input name="Logo" class="input mono" value="@f.Logo" maxlength="300" placeholder="https://…/logo.png" autocapitalize="off" spellcheck="false" />
+            <span class="faint small">Web address of the logo image. Leave empty to set it later in Logo &amp; Colours.</span>
+        </label>
+        <label class="field">
+            <span>GV Portal Company ID</span>
+            <input name="GvPortalId" class="input mono" value="@(f.GvPortalId ?? 0)" inputmode="numeric" pattern="[0-9]+" />
+        </label>
+        <label class="field">
+            <span>Utility Portal Company ID</span>
+            <input name="UtilityPortalId" class="input mono" value="@(f.UtilityPortalId ?? 0)" inputmode="numeric" pattern="[0-9]+" />
+        </label>
+        <label class="field">
+            <span>M. Wallet</span>
+            <input name="WalletType" class="input mono" value="@f.WalletType" maxlength="1" />
+            <span class="faint small">A single letter. Leave empty to use the source company's value.</span>
+        </label>
+        <label class="field">
+            <span>S. Wallet</span>
+            <input name="WalletTypeR" class="input mono" value="@f.WalletTypeR" maxlength="1" />
+            <span class="faint small">A single letter. Leave empty to use the source company's value.</span>
+        </label>
+
+        <h2 class="wide" style="margin:12px 0 0; font-size:1rem">Connection</h2>
+        <p class="wide faint small" style="margin:0">Both databases are saved as the company's connections (MLM Module + Inventory Module), on the same server as the source company's.</p>
+        <label class="field">
+            <span>MLM Module database</span>
+            <input name="NewDatabase" class="input mono" value="@f.NewDatabase" maxlength="128" required autocapitalize="off" spellcheck="false" />
+            <span class="faint small">A new name if Super Admin makes the copy (tick below); otherwise the copy you already made.</span>
+        </label>
+        <label class="field">
+            <span>Inventory Module database</span>
+            <input name="InventoryDatabase" class="input mono" value="@f.InventoryDatabase" maxlength="128" autocapitalize="off" spellcheck="false" />
+            <span class="faint small">Needed when the source company has an inventory database. It must already exist - Super Admin does not copy it.</span>
+        </label>
+        <label class="field">
+            <span>MLM select database</span>
+            <input name="SelectDatabase" class="input mono" value="@f.SelectDatabase" maxlength="128" autocapitalize="off" spellcheck="false" placeholder="e.g. newcompanyselect" />
+            <span class="faint small">The second MLM connection (like <span class="mono">aventureselect</span>). Needed when the source company has one. It must already exist - Super Admin does not copy it.</span>
+        </label>
+        <label class="field wide row" style="gap:8px; align-items:flex-start">
+            <input type="checkbox" name="MakeCopy" value="true" checked="@f.MakeCopy" />
+            <input type="hidden" name="MakeCopy" value="false" />
+            <span><strong>Make the MLM database copy for me</strong> <span class="faint small">(full copy of the source company's MLM database, including its members and business data)</span></span>
+        </label>
+        <label class="field">
+            <span>SQL user ID</span>
+            <input name="DbUser" class="input mono" value="@f.DbUser" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <span class="faint small">Leave both empty to use the source company's SQL login.</span>
+        </label>
+        <label class="field">
+            <span>SQL password</span>
+            <input name="DbPassword" type="password" class="input mono" value="@f.DbPassword" maxlength="100" autocomplete="new-password" />
         </label>
         <label class="field wide row" style="gap:8px; align-items:flex-start">
             <input type="checkbox" name="CopyMenus" value="true" checked="@f.CopyMenus" />
@@ -138,9 +209,43 @@
                 <input type="hidden" name="CopyMenus" value="@(f.CopyMenus ? "true" : "false")" />
                 <input type="hidden" name="CopySettings" value="@(f.CopySettings ? "true" : "false")" />
                 <input type="hidden" name="MakeCopy" value="@(f.MakeCopy ? "true" : "false")" />
+                <input type="hidden" name="Address" value="@f.Address" />
+                <input type="hidden" name="Pincode" value="@f.Pincode" />
+                <input type="hidden" name="StateId" value="@f.StateId" />
+                <input type="hidden" name="City" value="@f.City" />
+                <input type="hidden" name="Logo" value="@f.Logo" />
+                <input type="hidden" name="GvPortalId" value="@f.GvPortalId" />
+                <input type="hidden" name="UtilityPortalId" value="@f.UtilityPortalId" />
+                <input type="hidden" name="WalletType" value="@f.WalletType" />
+                <input type="hidden" name="WalletTypeR" value="@f.WalletTypeR" />
+                <input type="hidden" name="InventoryDatabase" value="@f.InventoryDatabase" />
+                <input type="hidden" name="SelectDatabase" value="@f.SelectDatabase" />
+                <input type="hidden" name="DbUser" value="@f.DbUser" />
+                <input type="hidden" name="DbPassword" value="@f.DbPassword" />
                 <button type="submit" class="btn" onclick="this.disabled=true; this.textContent='Working… (copying can take minutes)'; this.form.submit();">@(plan.Copy is not null ? "Copy database and add company" : "Add company")</button>
                 <span class="faint small">Changed a box above? Press Check again first.</span>
             </form>
         </div>
     }
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var cities = @Json.Serialize(Model.Cities.Select(c => new { c = c.Code, n = c.Name, s = c.State }));
+            var state = document.getElementById('nc-state'), city = document.getElementById('nc-city');
+            if (!state || !city) return;
+            function fill() {
+                var keep = city.value || city.getAttribute('data-selected') || '';
+                city.setAttribute('data-selected', '');
+                city.length = 0;
+                city.add(new Option(state.value ? '- choose city -' : '- choose state first -', ''));
+                cities.forEach(function (x) {
+                    if (String(x.s) === state.value) city.add(new Option(x.n, x.c, false, String(x.c) === String(keep)));
+                });
+            }
+            state.addEventListener('change', function () { city.value = ''; fill(); });
+            fill();
+        })();
+    </script>
 }

@@ -171,7 +171,8 @@ public static class Catalog
     public static string ItemName(string area, string key) => area switch
     {
         _ when key.StartsWith("dash.") => DashName(key),
-        "label" => Words.FirstOrDefault(w => w.Key == key)?.Today ?? key,
+        "label" => Words.FirstOrDefault(w => w.Key == key)?.Today
+                   ?? key switch { "term.left" => "Left", "term.right" => "Right", _ => key },  // older keys, now term.leg1/leg2
         "feature" => Rules.FirstOrDefault(r => r.Key == key)?.Label ?? key,
         "formfield" => FieldName(key),
         _ => key,

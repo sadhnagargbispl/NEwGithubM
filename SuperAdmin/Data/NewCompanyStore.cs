@@ -21,7 +21,44 @@ public sealed partial class NewCompanyStore
     private readonly Db _db;
     public NewCompanyStore(Db db) => _db = db;
 
-    public sealed record Request(int SourceId, int? NewId, string Name, string Url, string NewDatabase, bool CopyMenus, bool CopySettings, bool MakeCopy = false);
+    public sealed record Request(int SourceId, int? NewId, string Name, string Url, string NewDatabase, bool CopyMenus, bool CopySettings, bool MakeCopy = false)
+    {
+        // Company Master (M_CompanyMasterNew) - the old Super Admin's "Add Company Master" boxes.
+        public string? Address { get; init; }
+        public int? Pincode { get; init; }
+        public int? StateId { get; init; }
+        public int? City { get; init; }
+        public string? Logo { get; init; }
+        public int? GvPortalId { get; init; }
+        public int? UtilityPortalId { get; init; }
+        public string? WalletType { get; init; }     // "M. Wallet" - empty = same as the source company
+        public string? WalletTypeR { get; init; }    // "S. Wallet" - empty = same as the source company
+
+        // Connection Master (M_ConnectionMaster) - "Add Connection Master".
+        public string? InventoryDatabase { get; init; }   // ConnTypeID 2 (Inventory Module)
+        public string? SelectDatabase { get; init; }      // the second MLM Module connection (e.g. "aventureselect")
+        public string? DbUser { get; init; }              // empty = the source company's SQL login
+        public string? DbPassword { get; init; }
+
+        public bool HasLogin => !string.IsNullOrWhiteSpace(DbUser);
+    }
+
+    /// <summary>State and city lists for the form (the same masters the old Company Master used).</summary>
+    public async Task<(IReadOnlyList<(int Code, string Name)> States, IReadOnlyList<(int Code, string Name, int State)> Cities)> PlacesAsync(CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var states = await c.ExecuteScalarAsync<int?>("SELECT OBJECT_ID('dbo.M_StateDivMaster');") is null ? [] :
+            (await c.QueryAsync<(int, string)>("""
+                SELECT CAST(StateCode AS int), MAX(LTRIM(RTRIM(StateName))) FROM dbo.M_StateDivMaster
+                 WHERE ActiveStatus = 'Y' AND RowStatus = 'Y' GROUP BY StateCode ORDER BY 2;
+                """)).AsList();
+        var cities = await c.ExecuteScalarAsync<int?>("SELECT OBJECT_ID('dbo.M_DistrictMaster');") is null ? [] :
+            (await c.QueryAsync<(int, string, int)>("""
+                SELECT CAST(DistrictCode AS int), LTRIM(RTRIM(DistrictName)), CAST(StateCode AS int) FROM dbo.M_DistrictMaster
+                 WHERE ActiveStatus = 'Y' AND RowStatus = 'Y' ORDER BY 2;
+                """)).AsList();
+        return (states, cities);
+    }
 
     /// <summary>What "make the database copy for me" will do (filled by Plan when MakeCopy).</summary>
     public sealed class DbCopy
@@ -66,6 +103,8 @@ public sealed partial class NewCompanyStore
     [GeneratedRegex(@"^(CompID|CompanyID|Comp_ID|Company_ID)$", RegexOptions.IgnoreCase)] private static partial Regex CompanyKeyRx();
     [GeneratedRegex(@"(?i)((?:Initial Catalog|Database)\s*=\s*)([^;]*)")] private static partial Regex CatalogRx();
     [GeneratedRegex(@"^[^\s'""<>;]{1,}$")] private static partial Regex UrlRx();
+    [GeneratedRegex(@"(?i)(\b(?:UID|User ID|UserID|User)\s*=\s*)([^;]*)")] private static partial Regex UidRx();
+    [GeneratedRegex(@"(?i)(\b(?:PWD|Password)\s*=\s*)([^;]*)")] private static partial Regex PwdRx();
 
     public async Task<IReadOnlyList<(int Id, string Name)>> SourcesAsync(CancellationToken ct = default)
     {
@@ -133,6 +172,66 @@ public sealed partial class NewCompanyStore
             plan.Errors.Add("The new company needs its OWN database - this is the source company's database.");
         if (!plan.IdIsAuto && plan.NewId > 0 && await IdInUseAsync(m, plan.NewId) is string used)
             plan.Errors.Add($"ID {plan.NewId} is already used ({used}).");
+
+        // ---- Company Master boxes -----------------------------------------------
+        var address = (r.Address ?? "").Trim();
+        var logo = (r.Logo ?? "").Trim();
+        var wallet = (r.WalletType ?? "").Trim();
+        var walletR = (r.WalletTypeR ?? "").Trim();
+        if (cols.TryGetValue("Address", out var ac))
+        {
+            if (address.Length == 0) plan.Errors.Add("Give the company address.");
+            else if (ac.Max > 0 && address.Length > ac.Max) plan.Errors.Add($"Address is too long (most {ac.Max} characters).");
+        }
+        if (cols.ContainsKey("Pincode") && r.Pincode is not (>= 100000 and <= 999999))
+            plan.Errors.Add("Pin code must be 6 digits.");
+        if (cols.ContainsKey("StateId"))
+        {
+            if (r.StateId is not > 0) plan.Errors.Add("Choose the state.");
+            else if (await m.ExecuteScalarAsync<int?>("SELECT OBJECT_ID('dbo.M_StateDivMaster');") is not null
+                     && await m.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.M_StateDivMaster WHERE StateCode = @s AND ActiveStatus = 'Y' AND RowStatus = 'Y';", new { s = r.StateId }) == 0)
+                plan.Errors.Add("The chosen state is not in the state list.");
+        }
+        if (cols.ContainsKey("city"))
+        {
+            if (r.City is not > 0) plan.Errors.Add("Choose the city.");
+            else if (await m.ExecuteScalarAsync<int?>("SELECT OBJECT_ID('dbo.M_DistrictMaster');") is not null
+                     && await m.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.M_DistrictMaster WHERE DistrictCode = @c AND StateCode = @s AND ActiveStatus = 'Y' AND RowStatus = 'Y';", new { c = r.City, s = r.StateId ?? 0 }) == 0)
+                plan.Errors.Add("The chosen city is not in the chosen state.");
+        }
+        if (logo.Length > 0)
+        {
+            if (!UrlRx().IsMatch(logo)) plan.Errors.Add("Logo address must not contain spaces, quotes or < > ;.");
+            else if (cols.TryGetValue("Logo", out var lc) && lc.Max > 0 && logo.Length > lc.Max) plan.Errors.Add($"Logo address is too long (most {lc.Max} characters).");
+        }
+        if (r.GvPortalId is < 0) plan.Errors.Add("GV Portal Company ID cannot be below 0.");
+        if (r.UtilityPortalId is < 0) plan.Errors.Add("Utility Portal Company ID cannot be below 0.");
+        if (wallet.Length > 1) plan.Errors.Add("M. Wallet is one letter (e.g. M).");
+        if (walletR.Length > 1) plan.Errors.Add("S. Wallet is one letter (e.g. R).");
+
+        // ---- Connection Master boxes --------------------------------------------
+        var inv = (r.InventoryDatabase ?? "").Trim();
+        if (inv.Length > 0)
+        {
+            if (!DbNameRx().IsMatch(inv)) plan.Errors.Add("Inventory database name: letters, digits, _ - . only.");
+            else if (inv.Equals(newDb, StringComparison.OrdinalIgnoreCase)) plan.Errors.Add("The inventory database must be a different database from the MLM one.");
+        }
+        var sel = (r.SelectDatabase ?? "").Trim();
+        if (sel.Length > 0)
+        {
+            if (!DbNameRx().IsMatch(sel)) plan.Errors.Add("MLM select database name: letters, digits, _ - . only.");
+            else if (sel.Equals(newDb, StringComparison.OrdinalIgnoreCase) || sel.Equals(inv, StringComparison.OrdinalIgnoreCase))
+                plan.Errors.Add("The MLM select database must be different from the MLM and inventory databases.");
+        }
+        var user = (r.DbUser ?? "").Trim();
+        var pwd = r.DbPassword ?? "";
+        if (user.Length > 0 || pwd.Length > 0)
+        {
+            if (user.Length == 0 || pwd.Length == 0) plan.Errors.Add("Give both the SQL User-Id and Password, or leave both empty to use the source company's login.");
+            else if (user.Length > 100 || pwd.Length > 100) plan.Errors.Add("SQL User-Id and Password can be at most 100 characters.");
+            else if (user.IndexOfAny([';', '\'', '"']) >= 0 || pwd.IndexOfAny([';', '\'', '"']) >= 0)
+                plan.Errors.Add("SQL User-Id and Password must not contain ; or quotes (they go into the connection string).");
+        }
         if (!plan.Ok) return plan;
 
         plan.SourceConnection = srcCs;
@@ -144,18 +243,30 @@ public sealed partial class NewCompanyStore
         else
         {
             // ---- the new database must already exist (copied from the source) --------
-            var target = new SqlConnectionStringBuilder(srcCs) { InitialCatalog = newDb, ConnectTimeout = 30, ApplicationName = "Super Admin" };
-            if (!srcCs.Contains("TrustServerCertificate", StringComparison.OrdinalIgnoreCase)) target.TrustServerCertificate = true;
             try
             {
-                await using var t = new SqlConnection(target.ConnectionString);
+                await using var t = new SqlConnection(Target(srcCs, newDb, r).ConnectionString);
                 await t.OpenAsync(ct);
                 if (await t.ExecuteScalarAsync<int?>("SELECT OBJECT_ID('dbo.M_CompanyMaster');") is null)
                     plan.Errors.Add($"Database “{newDb}” opens but has no M_CompanyMaster table - is it a copy of {plan.SourceDatabase}?");
             }
             catch (SqlException ex)
             {
-                plan.Errors.Add($"Database “{newDb}” cannot be opened with company {r.SourceId}'s login. Make the copy of “{plan.SourceDatabase}” on the same server first, or tick “Make the database copy for me”. ({ex.Message})");
+                plan.Errors.Add($"Database “{newDb}” cannot be opened with {(r.HasLogin ? "the SQL User-Id / Password given" : $"company {r.SourceId}'s login")}. Make the copy of “{plan.SourceDatabase}” on the same server first, or tick “Make the database copy for me”. ({ex.Message})");
+            }
+        }
+        // ---- the inventory and select databases (never copied by Super Admin) must already exist ----
+        foreach (var (extra, what) in new[] { (inv, "Inventory database"), (sel, "MLM select database") })
+        {
+            if (extra.Length == 0) continue;
+            try
+            {
+                await using var t = new SqlConnection(Target(srcCs, extra, r).ConnectionString);
+                await t.OpenAsync(ct);
+            }
+            catch (SqlException ex)
+            {
+                plan.Errors.Add($"{what} “{extra}” cannot be opened with {(r.HasLogin ? "the SQL User-Id / Password given" : $"company {r.SourceId}'s login")}. Create it on the same server first. ({ex.Message})");
             }
         }
         if (!plan.Ok) return plan;
@@ -166,11 +277,25 @@ public sealed partial class NewCompanyStore
         if (!plan.IdIsAuto) Set(companyRow, copyMain, "ID", plan.NewId);
         Set(companyRow, copyMain, "Name", name);
         if (cols.ContainsKey("URL")) Set(companyRow, copyMain, "URL", url);
-        if (cols.ContainsKey("Logo") && !string.IsNullOrEmpty(companyRow["Logo"]?.ToString()))
+        if (cols.ContainsKey("Logo"))
         {
-            Set(companyRow, copyMain, "Logo", cols["Logo"].Nullable ? null : "");
-            plan.Notes.Add("The source company's logo is not copied - set the new logo in Branding.");
+            if (logo.Length > 0) Set(companyRow, copyMain, "Logo", logo);
+            else if (!string.IsNullOrEmpty(companyRow["Logo"]?.ToString()))
+            {
+                Set(companyRow, copyMain, "Logo", cols["Logo"].Nullable ? null : "");
+                plan.Notes.Add("No logo given and the source company's logo is not copied - set the new logo in Branding.");
+            }
         }
+        if (cols.ContainsKey("Address")) Set(companyRow, copyMain, "Address", address);
+        if (cols.ContainsKey("Pincode")) Set(companyRow, copyMain, "Pincode", r.Pincode);
+        if (cols.ContainsKey("StateId")) Set(companyRow, copyMain, "StateId", r.StateId);
+        if (cols.ContainsKey("city")) Set(companyRow, copyMain, "city", r.City);
+        if (cols.ContainsKey("gvPortalCompID")) Set(companyRow, copyMain, "gvPortalCompID", r.GvPortalId ?? 0);
+        if (cols.ContainsKey("UtiLityPortalID")) Set(companyRow, copyMain, "UtiLityPortalID", r.UtilityPortalId ?? 0);
+        if (cols.ContainsKey("WalletType") && wallet.Length > 0) Set(companyRow, copyMain, "WalletType", wallet.ToUpperInvariant());
+        if (cols.ContainsKey("WalletTypeR") && walletR.Length > 0) Set(companyRow, copyMain, "WalletTypeR", walletR.ToUpperInvariant());
+        foreach (var d in new[] { "AddDate", "LastUpdate" })
+            if (cols.ContainsKey(d)) Set(companyRow, copyMain, d, DateTime.Now);
         if (cols.ContainsKey("IsActive")) Set(companyRow, copyMain, "IsActive", true);
         ReplaceDatabase(companyRow, cols, copyMain, plan.SourceDatabase, newDb, plan);
         plan.RegistryRows.Add(("M_CompanyMasterNew", [companyRow]));
@@ -207,13 +332,48 @@ public sealed partial class NewCompanyStore
                 continue;
             }
             var copy = new TableCopy { Table = table, Why = "Connection - where the panels find the company's database", Rows = rows.Count };
+            var typeCol = tc.Keys.FirstOrDefault(k => k.Equals("ConnTypeID", StringComparison.OrdinalIgnoreCase));
+            static int TypeOf(Dictionary<string, object?> row, string? col) =>
+                col is not null && row.TryGetValue(col, out var v) && v is not null and not DBNull ? Convert.ToInt32(v) : 1;
+            static string? DbOf(Dictionary<string, object?> row) =>
+                row.TryGetValue("DatabaseName", out var v) ? v?.ToString()?.Trim() : null;
+
+            // Inventory Module (ConnTypeID 2): the new company gets ITS inventory database, never the source's.
+            if (typeCol is not null && inv.Length > 0 && !rows.Any(x => TypeOf(x, typeCol) == 2) && rows.FirstOrDefault(x => TypeOf(x, typeCol) == 1) is { } mlmRow)
+            {
+                // a copy of the MLM row; the loop below points it at the inventory database
+                rows.Add(new Dictionary<string, object?>(mlmRow, StringComparer.OrdinalIgnoreCase) { [typeCol] = 2 });
+                copy.Rows = rows.Count;
+                copy.Changes.Add($"Inventory Module connection added: database {inv}");
+            }
+            var selUsed = false;
+            // counted BEFORE the loop changes any database names
+            var extraMlm = rows.Count(x => TypeOf(x, typeCol) == 1 && DbOf(x) is { Length: > 0 } d && !d.Equals(plan.SourceDatabase, StringComparison.OrdinalIgnoreCase));
             foreach (var row in rows)
             {
                 var one = new TableCopy { Table = table, Why = "" };
+                var type = TypeOf(row, typeCol);
+                var rowDb = DbOf(row);
                 Set(row, one, key, plan.IdIsAuto ? 0 : plan.NewId);
-                ReplaceDatabase(row, tc, one, plan.SourceDatabase, newDb, plan);
+                if (type == 2)
+                {
+                    if (inv.Length == 0) plan.Errors.Add($"{plan.SourceName} has an Inventory Module connection (database “{rowDb}”). Give the new company's inventory database name.");
+                    else if (!string.IsNullOrEmpty(rowDb)) ReplaceDatabase(row, tc, one, rowDb, inv, plan);
+                }
+                else if (string.IsNullOrEmpty(rowDb) || rowDb.Equals(plan.SourceDatabase, StringComparison.OrdinalIgnoreCase))
+                    ReplaceDatabase(row, tc, one, plan.SourceDatabase, newDb, plan);
+                else if (sel.Length == 0)
+                    plan.Errors.Add($"{plan.SourceName} has a second MLM Module connection (database “{rowDb}”). Give the new company's MLM select database name.");
+                else if (extraMlm > 1)
+                    plan.Errors.Add($"{plan.SourceName} has more than one extra MLM Module connection - add the new company's ones by hand in Database connections.");
+                else { ReplaceDatabase(row, tc, one, rowDb, sel, plan); selUsed = true; }
+                if (r.HasLogin) ReplaceLogin(row, tc, one, user, pwd);
+                if (!string.IsNullOrEmpty(rowDb) && string.Equals(DbOf(row), rowDb, StringComparison.OrdinalIgnoreCase))
+                    plan.Notes.Add($"{table}: one {(type == 2 ? "Inventory" : "MLM")} Module connection still points at {plan.SourceName}'s database “{rowDb}” - it is copied unchanged.");
                 foreach (var ch in one.Changes.Where(ch => !copy.Changes.Contains(ch))) copy.Changes.Add(ch);
             }
+            if (typeCol is not null && sel.Length > 0 && !selUsed)
+                plan.Errors.Add($"{plan.SourceName} has no MLM select connection - leave “MLM select database” empty.");
             plan.RegistryRows.Add((table, rows));
             plan.Copies.Add(copy);
         }
@@ -325,7 +485,9 @@ public sealed partial class NewCompanyStore
             }
 
             await ConfigStore.LogAsync(m, tx, newId, "company", "company", "create", null,
-                $"{r.Name.Trim()} · database {newDb} · copied from {r.SourceId} {plan.SourceName}"
+                $"{r.Name.Trim()} · database {newDb}"
+                + (string.IsNullOrWhiteSpace(r.InventoryDatabase) ? "" : $" · inventory {r.InventoryDatabase.Trim()}")
+                + $" · copied from {r.SourceId} {plan.SourceName}"
                 + (r.CopyMenus ? " · menus" : "") + (r.CopySettings ? " · settings" : ""), by);
             await tx.CommitAsync(ct);
             return (plan, newId);
@@ -462,6 +624,34 @@ public sealed partial class NewCompanyStore
             // Connection strings carry the password - show only that the catalog changed.
             copy.Changes.Add(next.Contains('=') ? $"{k}: database {oldDb} → {newDb}" : $"{k}: {Show(s)} → {Show(next)}");
         }
+    }
+
+    /// <summary>Puts the given SQL login into a connection row: UserId / Password columns and UID / PWD inside connection strings.</summary>
+    private static void ReplaceLogin(Dictionary<string, object?> row, Dictionary<string, Col> cols, TableCopy copy, string user, string pwd)
+    {
+        var changed = false;
+        foreach (var k in row.Keys.ToList())
+        {
+            if (!cols.TryGetValue(k, out var col) || !col.IsText) continue;
+            string? next = null;
+            if (k.Equals("UserId", StringComparison.OrdinalIgnoreCase)) next = user;
+            else if (k.Equals("Password", StringComparison.OrdinalIgnoreCase)) next = pwd;
+            else if (row[k] is string s && s.Contains('='))
+                next = PwdRx().Replace(UidRx().Replace(s, x => x.Groups[1].Value + user), x => x.Groups[1].Value + pwd);
+            if (next is null || next == row[k]?.ToString()) continue;
+            row[k] = next;
+            changed = true;
+        }
+        const string note = "SQL login: set to the User-Id / Password given (not shown)";
+        if (changed && !copy.Changes.Contains(note)) copy.Changes.Add(note);
+    }
+
+    private static SqlConnectionStringBuilder Target(string srcCs, string database, Request r)
+    {
+        var b = new SqlConnectionStringBuilder(srcCs) { InitialCatalog = database, ConnectTimeout = 30, ApplicationName = "Super Admin" };
+        if (!srcCs.Contains("TrustServerCertificate", StringComparison.OrdinalIgnoreCase)) b.TrustServerCertificate = true;
+        if (r.HasLogin) { b.IntegratedSecurity = false; b.UserID = r.DbUser!.Trim(); b.Password = r.DbPassword ?? ""; }
+        return b;
     }
 
     private async Task AddBulkAsync(SqlConnection m, Plan plan, string table, string key, int src, string why)

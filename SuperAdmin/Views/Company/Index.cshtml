@@ -22,7 +22,7 @@
     var sec = CurrentCompany.Sections.FirstOrDefault(s => s.Tab == Model.Tab);
     var sectionName = sec.Name ?? (Model.Tab == "rules" ? "General rules (not used)" : Model.Tab);
     // List pages where each row has its own Save button get the "how to" line.
-    var rowSaves = Model.Tab is "words" or "units" or "forms" or "menus" or "dashboard" or "panel" or "rules";
+    var rowSaves = Model.Tab is "words" or "units" or "forms" or "dashboard" or "rules";
     // Only safe values may reach the preview's style / src (an invalid entry shown back after an error must not).
     static string? SafeColor(string? v) => v is not null && System.Text.RegularExpressions.Regex.IsMatch(v, "^#[0-9A-Fa-f]{6}$") ? v : null;
     static string? SafeUrl(string? v) => v is not null && Uri.TryCreate(v, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http")
@@ -33,12 +33,12 @@
         @if (isAll)
         {
             <strong>⚠ Editing: ALL COMPANIES (default)</strong>
-            <div class="small">Changes here apply to every company that has not set its own value. To change one company only, choose it in “Company” on the left.</div>
+            <span class="small"> · applies to every company that has not set its own value</span>
         }
         else
         {
             <strong>Editing: @c.Name <span style="font-weight:400">(ID @c.Id)</span></strong>
-            <div class="small">Changes here apply to this company only. Empty = the panel stays as it is today.</div>
+            <span class="small"> · changes apply to this company only</span>
         }
     </div>
     <span class="chip tech">Settings version @c.Version</span>
@@ -50,36 +50,32 @@
         @if (sec.Help is not null) { <p class="muted">@sec.Help</p> }
     </div>
 </div>
-@if (rowSaves && canEdit)
-{
-    <ol class="howto" aria-label="How to change a setting">
-        <li><b>1</b> Find the row (use “Find on this page”)</li>
-        <li><b>2</b> Change the box or choice</li>
-        <li><b>3</b> Press <strong>Save</strong> on that same row</li>
-        <li class="faint">Panels show the change within about 30 seconds. “As today” / empty = no change.</li>
-    </ol>
-}
+
 
 <div class="card">
     @{
         // What the panels actually read today, so nothing here looks like it works when it does not.
         var status = Model.Tab switch
         {
-            "rules" => ("info", $"The panels do not use this page. To change withdrawal, KYC and similar rules, go to <a href=\"/company/{c.Id}/panel\">Panel settings</a> and search “withdraw” or “kyc”."),
-            "forms" => ("ok", "Works on: Member panel - the 3 joining pages and the profile page. <span class=\"faint\">Not yet on the Admin panel's registration and profile pages.</span>"),
-            "branding" => ("ok", "Works on: Member panel and Admin panel - logo, colours, browser icon, footer, copyright. <span class=\"faint\">Login picture and welcome line are not used by the panels yet.</span>"),
-            "words" or "units" => ("ok", "Works on: Member panel and Admin panel, wherever the word is shown on screen."),
-            "dashboard" => ("ok", "Works on: the member's home page after login <span class=\"tech\">(Indextb.aspx)</span>."),
-            "menus" => ("ok", "Works on: the panel's side menu. A change shows the next time a page is opened."),
-            "details" when !isAll => ("ok", "Works on: every panel - bills, invoices, mails and page titles. <span class=\"tech\">(M_CompanyMaster in the company's database)</span>"),
-            "websites" when !isAll => ("ok", "Works on: Member panel and Admin panel - they recognise the company from the website name they are opened on."),
-            "panel" => ("ok", "Works on: the page named above each group. “As today” = that page keeps working exactly as now."),
+            "rules" => ("info", $"The panels do not read this page. Withdrawal, KYC and similar rules are managed in <a href=\"/company/{c.Id}/panel\">Panel settings</a>."),
+            "forms" => ("ok", "Applies to: Member panel - the three joining pages and the profile page. <span class=\"faint\">The Admin panel's registration and profile pages are not covered yet.</span>"),
+            "branding" => ("ok", "Applies to: Member and Admin panels - logo, colours, browser icon, footer and copyright. <span class=\"faint\">The login image and welcome line are not used by the panels yet.</span>"),
+            "words" or "units" => ("ok", "Applies to: Member and Admin panels, wherever the term appears on screen."),
+            "dashboard" => ("ok", "Applies to: the member home page shown after sign-in <span class=\"tech\">(Indextb.aspx)</span>."),
+            "menus" => ("ok", "Applies to: the panel side menu. Changes appear the next time a page is opened."),
+            "master" when !isAll => ("ok", "Applies to: all panels - the master record used to identify this company. <span class=\"tech\">(M_CompanyMasterNew)</span>"),
+            "connections" when !isAll => ("ok", "Applies to: all panels - the databases opened for this company. <span class=\"tech\">(M_ConnectionMaster, read by Proc_GetConnection1)</span>"),
+            "details" when !isAll =>("ok", "Applies to: all panels - bills, invoices, e-mails and page titles. <span class=\"tech\">(M_CompanyMaster in the company database)</span>"),
+            "websites" when !isAll => ("ok", "Applies to: Member and Admin panels - the company is identified by the website address the panel is opened on."),
             _ => ((string?)null, (string?)null),
         };
     }
     @if (status.Item1 is not null)
     {
-        <p class="flash @(status.Item1 == "ok" ? "ok" : "")" style="margin:12px 16px 0; @(status.Item1 == "info" ? "background:var(--info-bg);color:var(--info)" : "")">@Html.Raw(status.Item2)</p>
+        <p class="scope @(status.Item1 == "info" ? "warn" : "")">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+            <span>@Html.Raw(status.Item2)</span>
+        </p>
     }
 
     @switch (Model.Tab)
@@ -98,7 +94,7 @@
                                 @if (own is not null) { <span class="chip brand">changed</span> }
                                 else if (inh is not null) { <span class="chip info">from All companies: @inh.Value</span> }
                             </div>
-                            <div class="setting-meta">Today: @w.Today@(w.Note is null ? "" : $" · e.g. {w.Note}")<span class="tech"> · <span class="mono">@w.Key</span></span></div>
+                            <div class="setting-meta">Default: @w.Today@(w.Note is null ? "" : $" · e.g. {w.Note}")<span class="tech"> · <span class="mono">@w.Key</span></span></div>
                         </div>
                         <label>
                             <span class="sr-only">Word for @w.Today</span>
@@ -136,7 +132,7 @@
                                 else if (inh is not null) { <span class="chip info">from All companies: @inh.Value</span> }
                                 @if (cur is not null && !cur.IsEnabled) { <span class="chip">hidden</span> }
                             </div>
-                            <div class="setting-meta">Today shown as “@u.Today”. The code stays the same in the database.</div>
+                            <div class="setting-meta">Default: “@u.Today”</div>
                         </div>
                         <div class="row" style="flex-wrap:nowrap">
                             <label style="flex:1">
@@ -180,7 +176,7 @@
                                     @if (own is not null) { <span class="chip brand">changed</span> }
                                     else if (inh is not null) { <span class="chip info">from All companies</span> }
                                 </div>
-                                <div class="setting-meta">Today: @r.Today<span class="tech"> · <span class="mono">@r.Key</span></span></div>
+                                <div class="setting-meta">Default: @r.Today<span class="tech"> · <span class="mono">@r.Key</span></span></div>
                             </div>
                             @if (r.Kind == Catalog.RuleKind.Switch)
                             {
@@ -192,7 +188,7 @@
                                         <label><input type="radio" name="state" value="on" checked="@(state == "on")" />On</label>
                                         <label><input type="radio" name="state" value="off" checked="@(state == "off")" />Off</label>
                                     </div>
-                                    @if (cur is null) { <span class="faint small">Not set (as today)</span> }
+                                    @if (cur is null) { <span class="faint small">Not set (default)</span> }
                                 </fieldset>
                             }
                             else
@@ -200,7 +196,7 @@
                                 <label>
                                     <span class="sr-only">@r.Label</span>
                                     <input name="value" class="input" value="@own?.Value" inputmode="@(r.Kind == Catalog.RuleKind.Number ? "decimal" : "text")"
-                                           placeholder="@(inh?.Value ?? "as today")" disabled="@(!canEdit)" />
+                                           placeholder="@(inh?.Value ?? "Default")" disabled="@(!canEdit)" />
                                 </label>
                             }
                             <div class="actions">
@@ -228,7 +224,12 @@
                         <a class="btn sm @(f.Key == form.Key ? "" : "ghost")" href="/company/@c.Id/forms?form=@f.Key" aria-current="@(f.Key == form.Key ? "page" : null)">@f.Name</a>
                     }
                 </div>
-                <span class="faint small">@form.Where · “As today” = the panel decides, exactly as now</span>
+                <span class="faint small">@form.Where · “Default” leaves the field as the panel has it now</span>
+            </div>
+            <div class="field-head @(form.Key == "profile" ? "c4" : "")" aria-hidden="true">
+                <span>Field</span>
+                <span class="fh-ctl"><span>Show</span><span>Required</span>@if (form.Key == "profile") { <span>Member can edit</span> }<span>Label</span></span>
+                <span></span>
             </div>
             <div class="list">
                 @foreach (var g in form.Fields.GroupBy(x => x.Group))
@@ -239,7 +240,7 @@
                         Model.Fields.Own.TryGetValue(fld.Key, out var own);
                         Model.Fields.Inherited.TryGetValue(fld.Key, out var inh);
                         var more = own is not null && (own.Placeholder ?? own.HelpText ?? own.Pattern) is not null || own?.MinLength is not null || own?.MaxLength is not null || own?.SortOrder is not null;
-                        <form method="post" asp-antiforgery="true" action="/company/@c.Id/forms/save" class="setting field-row">
+                        <form method="post" asp-antiforgery="true" action="/company/@c.Id/forms/save" class="setting field-row @(form.Key == "profile" ? "c4" : "")">
                             <input type="hidden" name="form" value="@form.Key" />
                             <input type="hidden" name="field" value="@fld.Key" />
                             <div>
@@ -251,42 +252,40 @@
                                     @if (!fld.CanHide) { <span class="chip" title="The form needs this field">always shown</span> }
                                 </div>
                                 <div class="setting-meta">
-                                    Today: “@fld.Today”, the panel's own rule@(fld.Note is null ? "" : $" · {fld.Note}")<span class="tech"> · <span class="mono">@fld.Key</span></span>
+                                    Default: “@fld.Today”, as set by the panel@(fld.Note is null ? "" : $" · {fld.Note}")<span class="tech"> · <span class="mono">@fld.Key</span></span>
                                     @if (own is not null) { <br /><span>Set: @own.Describe()</span> }
                                 </div>
                             </div>
                             <fieldset class="field-controls" disabled="@(!canEdit)">
                                 <legend class="sr-only">@fld.Today</legend>
-                                <label class="field">Show
+                                <label class="field"><span class="lbl">Show</span>
                                     <select name="show" class="input">
-                                        <option value="">As today</option>
+                                        <option value="">Default</option>
                                         <option value="show" selected="@(own?.IsVisible == true)">Show</option>
                                         @if (fld.CanHide) { <option value="hide" selected="@(own?.IsVisible == false)">Hide</option> }
                                     </select>
                                 </label>
-                                <label class="field">Required
+                                <label class="field"><span class="lbl">Required</span>
                                     <select name="required" class="input">
-                                        <option value="">As today</option>
+                                        <option value="">Default</option>
                                         <option value="yes" selected="@(own?.IsRequired == true)">Required</option>
                                         <option value="no" selected="@(own?.IsRequired == false)">Optional</option>
                                     </select>
                                 </label>
                                 @if (form.Key == "profile")
                                 {
-                                    <label class="field">Member can edit
+                                    <label class="field"><span class="lbl">Member can edit</span>
                                         <select name="readonly" class="input">
-                                            <option value="">As today</option>
+                                            <option value="">Default</option>
                                             <option value="no" selected="@(own?.IsReadOnly == false)">Editable</option>
                                             <option value="yes" selected="@(own?.IsReadOnly == true)">Read-only</option>
                                         </select>
                                     </label>
                                 }
-                                <label class="field">Label
+                                <label class="field"><span class="lbl">Label</span>
                                     <input name="label" class="input" value="@own?.LabelText" maxlength="200" placeholder="@(inh?.LabelText ?? fld.Today)" />
                                 </label>
-                                <details class="more" open="@more">
-                                    <summary>More</summary>
-                                    <div class="more-grid">
+                                <div class="more-grid" hidden="@(!more)">
                                         <label class="field">Hint inside the box
                                             <input name="placeholder" class="input" value="@own?.Placeholder" maxlength="200" />
                                         </label>
@@ -303,14 +302,14 @@
                                             <input name="pattern" class="input mono" value="@own?.Pattern" maxlength="300" placeholder="e.g. ^[1-9][0-9]{5}$" />
                                         </label>
                                         <label class="field">Order on the form
-                                            <input name="order" class="input" value="@own?.SortOrder" inputmode="numeric" placeholder="as today" />
+                                            <input name="order" class="input" value="@own?.SortOrder" inputmode="numeric" placeholder="Default" />
                                         </label>
-                                    </div>
-                                </details>
+                                </div>
                             </fieldset>
                             <div class="actions">
                                 @if (canEdit)
                                 {
+                                    <button type="button" class="btn ghost sm" data-more aria-expanded="@(more ? "true" : "false")" title="Hint, help text, length, pattern, order">More</button>
                                     <button type="submit" class="btn sm">Save</button>
                                     @if (own is not null)
                                     {
@@ -322,6 +321,146 @@
                     }
                 }
             </div>
+            break;
+
+        case "master":
+            var ma = Model.Master;
+            if (isAll)
+            {
+                <p class="card-pad muted">The company master belongs to one company. Choose a company in “Company” on the left.</p>
+            }
+            else if (ma is null)
+            {
+                <p class="card-pad"><span class="flash error" style="display:block;margin:0">This company is not in the master list (M_CompanyMasterNew).</span></p>
+            }
+            else
+            {
+                <form method="post" asp-antiforgery="true" action="/company/@c.Id/master/save" class="card-pad stack">
+                    <p class="muted small">These are the current values. Only fields you change are saved, and every change is recorded in the Change log.</p>
+                    <fieldset class="details-grid" disabled="@(!canEdit)">
+                        <legend class="sr-only">Company master</legend>
+                        <label class="field"><span>Company name</span><input name="Name" class="input" value="@ma.Name" maxlength="150" required /></label>
+                        <label class="field">
+                            <span>Website (URL)</span>
+                            <input name="Url" class="input mono" value="@ma.Url" maxlength="300" required autocapitalize="off" spellcheck="false" />
+                            <span class="faint small">The panels find the company by it. More addresses per panel: <a href="/company/@c.Id/websites">Websites</a>.</span>
+                        </label>
+                        <label class="field wide"><span>Address</span><input name="Address" class="input" value="@ma.Address" maxlength="150" required /></label>
+                        <label class="field"><span>Pin code</span><input name="Pincode" class="input mono" value="@ma.Pincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required /></label>
+                        <label class="field">
+                            <span>State</span>
+                            <select name="StateId" id="nc-state" class="input" required>
+                                <option value="">- choose state -</option>
+                                @foreach (var s in Model.States) { <option value="@s.Code" selected="@(s.Code == ma.StateId)">@s.Name</option> }
+                                @if (ma.StateId is > 0 && Model.States.All(s => s.Code != ma.StateId)) { <option value="@ma.StateId" selected>Code @ma.StateId (not in the state list)</option> }
+                            </select>
+                        </label>
+                        <label class="field">
+                            <span>City</span>
+                            <select name="City" id="nc-city" class="input" required data-selected="@ma.City"><option value="">- choose state first -</option></select>
+                        </label>
+                        <label class="field">
+                            <span>Logo</span>
+                            <input name="Logo" class="input mono" value="@ma.Logo" maxlength="300" placeholder="https://…/logo.png" autocapitalize="off" spellcheck="false" />
+                            <span class="faint small">The panels' own logo is set in <a href="/company/@c.Id/branding">Logo &amp; Colours</a>.</span>
+                        </label>
+                        <label class="field"><span>GV Portal Company ID</span><input name="GvPortalId" class="input mono" value="@(ma.GvPortalId ?? 0)" inputmode="numeric" pattern="[0-9]+" /></label>
+                        <label class="field"><span>Utility Portal Company ID</span><input name="UtilityPortalId" class="input mono" value="@(ma.UtilityPortalId ?? 0)" inputmode="numeric" pattern="[0-9]+" /></label>
+                        <label class="field"><span>M. Wallet</span><input name="WalletType" class="input mono" value="@ma.WalletType" maxlength="1" /><span class="faint small">One letter.</span></label>
+                        <label class="field"><span>S. Wallet</span><input name="WalletTypeR" class="input mono" value="@ma.WalletTypeR" maxlength="1" /><span class="faint small">One letter.</span></label>
+                    </fieldset>
+                    @if (canEdit) { <div class="row"><button type="submit" class="btn">Save company master</button></div> }
+                </form>
+            }
+            break;
+
+        case "connections":
+            if (isAll)
+            {
+                <p class="card-pad muted">Connections belong to one company. Choose a company in “Company” on the left.</p>
+            }
+            else
+            {
+                var isOwnerC = User.IsInRole(Roles.Owner);
+                var mainId = Model.Connections.Where(x => x.ConnTypeID == 1).Select(x => (int?)x.ID).FirstOrDefault();
+                var freeTypes = Model.ConnectionTypes.Where(t => Model.Connections.All(x => x.ConnTypeID != t.Id)).ToList();
+                const string dbIcon = "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3ZM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6";
+                <div class="card-pad stack">
+                    <p class="muted small" style="margin:0">
+                        Each connection is tested when this page opens. Passwords are never displayed, and a change is saved only after the connection succeeds.
+                        @if (!isOwnerC) { <strong>Only owners can change connections.</strong> }
+                    </p>
+                    @if (Model.Connections.Count == 0)
+                    {
+                        <div class="flash error" style="margin:0">No connection - the panels cannot open this company. Add the MLM Module connection below.</div>
+                    }
+                    <div class="conn-grid">
+                        @foreach (var cn in Model.Connections)
+                        {
+                            var role = cn.ConnTypeID == 2 ? ("Inventory", "info", "Inventory Module database")
+                                     : cn.ID == mainId ? ("Main", "brand", "The panels open this one")
+                                     : cn.ConnTypeID == 1 ? ("Select", "", "Second MLM database") : ("", "", "");
+                            var ok = cn.Opens == true;
+                            <section class="conn @(ok ? "" : "bad")" aria-label="@cn.TypeName @cn.DatabaseName">
+                                <div class="conn-head">
+                                    <span class="conn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="@dbIcon" /></svg></span>
+                                    <div>
+                                        <div class="conn-title">@cn.TypeName</div>
+                                        @if (role.Item1.Length > 0) { <span class="chip @role.Item2" title="@role.Item3">@role.Item1</span> }
+                                    </div>
+                                    <span class="conn-status chip @(ok ? "ok" : "danger")">@(ok ? "✓ Connected" : "✗ Not connected")</span>
+                                </div>
+                                <dl class="conn-body">
+                                    <dt>Database</dt><dd><strong>@cn.DatabaseName</strong></dd>
+                                    <dt>Server</dt><dd>@cn.DataSource</dd>
+                                    <dt>User-Id</dt><dd>@cn.UserId</dd>
+                                    <dt>Password</dt><dd>@(cn.HasPassword ? "●●●●●●●●" : "(none)")</dd>
+                                </dl>
+                                @if (!ok && !string.IsNullOrEmpty(cn.Problem)) { <p class="conn-problem">@cn.Problem</p> }
+                                @if (isOwnerC)
+                                {
+                                    <details class="conn-edit conn-foot">
+                                        <summary class="btn sm ghost">Edit</summary>
+                                        <form method="post" asp-antiforgery="true" action="/company/@c.Id/connections/save" class="conn-form">
+                                            <input type="hidden" name="connId" value="@cn.ID" />
+                                            <input type="hidden" name="typeId" value="@cn.ConnTypeID" />
+                                            <label class="field wide"><span>Database</span><input name="database" class="input mono" value="@cn.DatabaseName" maxlength="128" required autocapitalize="off" spellcheck="false" /></label>
+                                            <label class="field wide"><span>Server</span><input name="dataSource" class="input mono" value="@cn.DataSource" maxlength="100" required /></label>
+                                            <label class="field"><span>User-Id</span><input name="user" class="input mono" value="@cn.UserId" maxlength="100" required autocomplete="off" /></label>
+                                            <label class="field"><span>Password</span><input name="password" type="password" class="input mono" maxlength="100" autocomplete="new-password" placeholder="empty = keep" /></label>
+                                            <div class="actions wide">
+                                                <button type="submit" class="btn sm" data-confirm-title="Test and save connection?" data-confirm-ok="Test and save"
+                                                        data-confirm="Super Admin will first open the database with these details. If it connects, the connection is saved and the panels use it from their next page load.">Test and save</button>
+                                                <button type="button" class="btn sm ghost" onclick="this.closest('details').open=false">Cancel</button>
+                                            </div>
+                                        </form>
+                                    </details>
+                                }
+                            </section>
+                        }
+                        @if (isOwnerC && freeTypes.Count > 0)
+                        {
+                            <details class="conn add">
+                                <summary>+ Add connection</summary>
+                                <form method="post" asp-antiforgery="true" action="/company/@c.Id/connections/save" class="conn-form">
+                                    <input type="hidden" name="connId" value="0" />
+                                    <label class="field wide"><span>Type</span>
+                                        <select name="typeId" class="input">@foreach (var t in freeTypes) { <option value="@t.Id">@t.Name</option> }</select>
+                                    </label>
+                                    <label class="field wide"><span>Database</span><input name="database" class="input mono" maxlength="128" required autocapitalize="off" spellcheck="false" /></label>
+                                    <label class="field wide"><span>Server</span><input name="dataSource" class="input mono" value="@(Model.Connections.FirstOrDefault()?.DataSource)" maxlength="100" required placeholder="SERVER,1533" /></label>
+                                    <label class="field"><span>User-Id</span><input name="user" class="input mono" value="@(Model.Connections.FirstOrDefault()?.UserId)" maxlength="100" required autocomplete="off" /></label>
+                                    <label class="field"><span>Password</span><input name="password" type="password" class="input mono" maxlength="100" required autocomplete="new-password" /></label>
+                                    <div class="actions wide">
+                                        <button type="submit" class="btn sm">Test and add</button>
+                                        <button type="button" class="btn sm ghost" onclick="this.closest('details').open=false">Cancel</button>
+                                    </div>
+                                </form>
+                            </details>
+                        }
+                    </div>
+                </div>
+            }
             break;
 
         case "websites":
@@ -339,7 +478,7 @@
                             </div>
                             <div class="setting-meta">
                                 Used for every company: where a connection in the master says <span class="mono">localhost,1533</span>, the panels connect to this address instead.
-                                Empty = connections are used exactly as stored. Only owners can change it.<span class="tech"> · <span class="mono">@WebsiteStore.ServerKey</span></span>
+                                Leave empty to use the connections exactly as stored. Only owners can change this.<span class="tech"> · <span class="mono">@WebsiteStore.ServerKey</span></span>
                             </div>
                         </div>
                         <label>
@@ -357,15 +496,13 @@
             else
             {
                 <div class="card-pad stack">
-                    <p class="muted small">
-                        The panels find the company by the website name they are opened on. Company website (URL):
-                        <strong class="mono">@(string.IsNullOrEmpty(ws.CompanyUrl) ? "(empty)" : ws.CompanyUrl)</strong>.
-                        If the member and admin panels use names like <span class="mono">cpanel.company.com</span> / <span class="mono">admin.company.com</span>, nothing is needed here.
-                        If they use different names (e.g. <span class="mono">aventureuser.bisplindia.in</span> and <span class="mono">aventureadmin.bisplindia.in</span>), add each one below.
+                    <p class="muted small" style="margin:0">
+                        Company website: <strong class="mono">@(string.IsNullOrEmpty(ws.CompanyUrl) ? "(not set)" : ws.CompanyUrl)</strong>.
+                        Add an address below only when a panel opens on a different website name.
                     </p>
                     @if (ws.Sites.Count == 0)
                     {
-                        <p class="muted">No addresses yet - the panels use the company website above, as today.</p>
+                        <p class="muted">No addresses added yet. The panels continue to use the company website above.</p>
                     }
                     else
                     {
@@ -378,7 +515,7 @@
                                         <tr>
                                             <td>@(WebsiteStore.Panels.FirstOrDefault(p => p.Key == s.Panel).Name ?? s.Panel)</td>
                                             <td class="mono">@s.Host</td>
-                                            <td>@if (s.IsActive) { <span class="chip brand">on</span> } else { <span class="chip">off</span> }</td>
+                                            <td>@if (s.IsActive) { <span class="chip ok">Active</span> } else { <span class="chip">Disabled</span> }</td>
                                             <td class="hide-sm small muted">@s.AddDate.ToString("dd MMM yyyy")@(string.IsNullOrEmpty(s.AddedBy) ? "" : $" · {s.AddedBy}")</td>
                                             <td style="white-space:nowrap">
                                                 @if (canEdit)
@@ -386,10 +523,11 @@
                                                     <form method="post" asp-antiforgery="true" action="/company/@c.Id/websites/active" style="display:inline">
                                                         <input type="hidden" name="hostId" value="@s.HostID" />
                                                         <input type="hidden" name="active" value="@(s.IsActive ? "false" : "true")" />
-                                                        <button type="submit" class="btn sm ghost">@(s.IsActive ? "Switch off" : "Switch on")</button>
+                                                        <button type="submit" class="btn sm ghost">@(s.IsActive ? "Disable" : "Enable")</button>
                                                     </form>
                                                     <form method="post" asp-antiforgery="true" action="/company/@c.Id/websites/remove" style="display:inline"
-                                                          onsubmit="return confirm('Remove @s.Host? The @s.Panel panel will no longer open this company on it.');">
+                                                          data-confirm-title="Remove website address?" data-confirm-ok="Remove" data-danger
+                                                          data-confirm="@s.Host will be removed. The @s.Panel panel will no longer open this company on this address.">
                                                         <input type="hidden" name="hostId" value="@s.HostID" />
                                                         <button type="submit" class="btn sm ghost">Remove</button>
                                                     </form>
@@ -403,11 +541,8 @@
                     }
                     @if (canEdit)
                     {
-                        <form method="post" asp-antiforgery="true" action="/company/@c.Id/websites/add" class="setting">
-                            <div>
-                                <div class="setting-title"><strong>Add a website</strong></div>
-                                <div class="setting-meta">Only the name, e.g. aventureadmin.bisplindia.in - http:// and anything after / are cut off.</div>
-                            </div>
+                        <form method="post" asp-antiforgery="true" action="/company/@c.Id/websites/add" class="add-site">
+                            <strong class="small">Add a website</strong>
                             <label>
                                 <span class="sr-only">Panel</span>
                                 <select name="panel" class="input">
@@ -416,9 +551,10 @@
                             </label>
                             <label>
                                 <span class="sr-only">Website</span>
-                                <input name="host" class="input" maxlength="200" placeholder="aventureadmin.bisplindia.in" required />
+                                <input name="host" class="input" maxlength="200" placeholder="e.g. aventureadmin.bisplindia.in" required />
                             </label>
-                            <div class="actions"><button type="submit" class="btn sm">Add</button></div>
+                            <button type="submit" class="btn sm">Add</button>
+                            <span class="faint small">Enter the name only; “http://” and any path are removed.</span>
                         </form>
                     }
                 </div>
@@ -440,7 +576,7 @@
                 <form method="post" asp-antiforgery="true" action="/company/@c.Id/details/save" class="card-pad stack">
                     <input type="hidden" name="rowId" value="@dt.RowId" />
                     <p class="muted small">
-                        What is in the boxes is what the panels print today. Change a box and press Save - only the boxes you change are written.
+                        These are the values the panels currently print. Only fields you change are saved.
                         @if (!string.IsNullOrEmpty(dt.LastModified)) { <span class="faint">Last changed: @dt.LastModified</span> }
                     </p>
                     <fieldset class="details-grid" disabled="@(!canEdit)">
@@ -516,7 +652,7 @@
             ];
             <div class="brand-layout">
                 <form method="post" asp-antiforgery="true" action="/company/@c.Id/branding/save" class="card-pad stack" id="brand-form">
-                    <p class="muted small">Leave a box empty to keep @(isAll ? "today's look" : "the All-companies value (or today's look)"). Only what you fill in changes the panels.</p>
+                    <p class="muted small">Leave a field empty to keep @(isAll ? "the default look" : "the All-companies value, or the default look"). Only the fields you fill in change the panels.</p>
                     <fieldset class="brand-grid" disabled="@(!canEdit)">
                         <legend class="sr-only">Branding</legend>
                         @foreach (var f in brandFields)
@@ -529,7 +665,7 @@
                                         <span class="swatch" data-swatch-for="@f.Name" style="background:@(SafeColor(f.Own) ?? SafeColor(f.Def) ?? "transparent")" aria-hidden="true"></span>
                                     }
                                     <input name="@f.Name" class="input @(f.Kind == "color" ? "mono" : "")" value="@f.Own" maxlength="@f.Max"
-                                           placeholder="@(f.Def ?? "as today")" data-preview="@f.Name" inputmode="@(f.Kind == "url" ? "url" : "text")" />
+                                           placeholder="@(f.Def ?? "Default")" data-preview="@f.Name" inputmode="@(f.Kind == "url" ? "url" : "text")" />
                                 </span>
                                 <span class="faint small">@f.Hint</span>
                             </label>
@@ -582,95 +718,149 @@
                 </div>
                 @if (!isAll)
                 {
-                    <span class="faint small">@Model.Menu.Count(m => m.Shown) of @Model.Menu.Count shown · changes show in the panel on its next page</span>
+                    <span class="faint small">@Model.Menu.Count(m => m.Shown) of @Model.Menu.Count items visible</span>
                 }
             </div>
             @if (isAll)
             {
                 <p class="card-pad muted">Menus are set for each company separately. Open a company to change its menus.</p>
+                break;
             }
-            else if (Model.Menu.Count == 0)
             {
-                <p class="card-pad muted">This company has no @mp.Name.ToLowerInvariant() rows yet. Add menus from the master list below.</p>
-            }
-            else
-            {
+                long.TryParse(Context.Request.Query["open"], out var openAid);
+                long.TryParse(Context.Request.Query["added"], out var addedId);
                 var byParent = Model.Menu.GroupBy(m => m.ParentId).ToDictionary(g => g.Key, g => g.ToList());
                 var ids = Model.Menu.Select(m => m.MenuId).ToHashSet();
                 var dupIds = Model.Menu.GroupBy(m => m.MenuId).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-                // Top level = ParentId 0, plus rows whose parent this company does not have (so nothing is lost).
                 var tops = Model.Menu.Where(m => m.ParentId == 0 || !ids.Contains(m.ParentId)).ToList();
-                <div class="list menu-list">
-                    <div class="menu-head small faint">
-                        <span>Menu</span><span>Name</span><span>Order</span><span>Link</span><span>Shown</span><span></span>
+                var nameOf = Model.Menu.GroupBy(m => m.MenuId).ToDictionary(g => g.Key, g => g.First().MenuName ?? "");
+                foreach (var mm in Model.MenuMissing) nameOf.TryAdd(mm.MenuId, mm.MenuName ?? "");
+
+                <div class="mtools card-pad">
+                    <input type="search" class="input" id="mfind" placeholder="Search menus or pages" aria-label="Find a menu" />
+                    <div class="seg" role="radiogroup" aria-label="Show">
+                        <label><input type="radio" name="mfilter" value="all" checked /> All</label>
+                        <label><input type="radio" name="mfilter" value="on" /> Shown</label>
+                        <label><input type="radio" name="mfilter" value="off" /> Hidden</label>
                     </div>
-                    @foreach (var top in tops)
+                    <button type="button" class="btn sm ghost" id="mexpand">Expand all</button>
+                    <span class="spacer"></span>
+                    @if (canEdit && Model.MenuMissing.Count > 0)
                     {
-                        var kids = top.ParentId == 0 && byParent.TryGetValue(top.MenuId, out var k) ? k : new List<MenuStore.MenuRow>();
-                        foreach (var m in new[] { top }.Concat(kids))
-                        {
-                            var isKid = m != top;
-                            <form method="post" asp-antiforgery="true" action="/company/@c.Id/menus/save" class="menu-row @(isKid ? "kid" : "top") @(m.Shown ? "" : "is-hidden")">
-                                <input type="hidden" name="panel" value="@mp.Key" />
-                                <input type="hidden" name="aid" value="@m.AId" />
-                                <div class="menu-id">
-                                    <span class="mono faint">#@m.MenuId</span>
-                                    @if (!m.Shown) { <span class="chip">hidden</span> }
-                                    @if (m.IsDash) { <span class="chip" title="The panel skips items named “-”">spacer</span> }
-                                    @if (dupIds.Contains(m.MenuId)) { <span class="chip danger" title="This company has this menu more than once">duplicate</span> }
-                                    @if (!m.InMaster) { <span class="chip" title="Not in the master menu list">extra</span> }
-                                    @if (m.ParentId != 0 && !ids.Contains(m.ParentId)) { <span class="chip danger" title="Its parent menu is missing for this company">no parent</span> }
-                                </div>
-                                <label><span class="sr-only">Name</span><input name="name" class="input" value="@m.MenuName" maxlength="@mp.NameMax" required disabled="@(!canEdit)" /></label>
-                                <label><span class="sr-only">Order</span><input name="order" class="input mono" value="@m.Hierar" maxlength="20" inputmode="decimal" disabled="@(!canEdit)" /></label>
-                                <label><span class="sr-only">Link</span><input name="link" class="input mono" value="@m.OnSelect" maxlength="@mp.LinkMax" placeholder="no link" disabled="@(!canEdit)" /></label>
-                                <label class="row" style="flex-wrap:nowrap; gap:6px"><input type="checkbox" name="shown" value="true" checked="@m.Shown" disabled="@(!canEdit)" /><span class="small">Shown</span></label>
-                                <div class="actions">@if (canEdit) { <button type="submit" class="btn sm">Save</button> }</div>
-                            </form>
-                        }
+                        <button type="button" class="btn sm" id="maddbtn" aria-expanded="@(addedId > 0 ? "true" : "false")" aria-controls="madd">+ Add menu (@Model.MenuMissing.Count)</button>
                     }
                 </div>
-            }
-            @if (!isAll && Model.MenuMissing.Count > 0)
-            {
-                <details class="card-pad" style="border-top:1px solid var(--line)">
-                    <summary><strong>Add from the master list</strong> <span class="faint small">· @Model.MenuMissing.Count menus this company does not have</span></summary>
-                    <div class="table-wrap" style="margin-top:10px">
-                        <table class="table">
-                            <thead><tr><th>Menu</th><th>Name</th><th>Order</th><th class="hide-sm">Link</th><th></th></tr></thead>
-                            <tbody>
-                                @foreach (var m in Model.MenuMissing)
-                                {
-                                    <tr>
-                                        <td class="mono faint">#@m.MenuId@(m.ParentId == 0 ? "" : $" ← #{m.ParentId}")</td>
-                                        <td>@m.MenuName</td>
-                                        <td class="mono small">@m.Hierar</td>
-                                        <td class="hide-sm mono small muted">@m.OnSelect</td>
-                                        <td>
-                                            @if (canEdit)
-                                            {
-                                                <form method="post" asp-antiforgery="true" action="/company/@c.Id/menus/add">
-                                                    <input type="hidden" name="panel" value="@mp.Key" />
-                                                    <input type="hidden" name="menuId" value="@m.MenuId" />
-                                                    <button type="submit" class="btn ghost sm">Add</button>
-                                                </form>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+
+                @if (canEdit && Model.MenuMissing.Count > 0)
+                {
+                    <div class="madd card-pad" id="madd" hidden="@(addedId == 0)">
+                        <div class="row" style="justify-content:space-between">
+                            <strong>Add from the master list</strong>
+                            <span class="faint small">@Model.MenuMissing.Count menus this company does not have yet - they are added shown</span>
+                        </div>
+                        <input type="search" class="input" id="maddfind" placeholder="Search by name or page" aria-label="Find a menu to add" style="margin-top:10px; max-width:420px" />
+                        <div class="madd-list">
+                            @foreach (var m in Model.MenuMissing)
+                            {
+                                <form method="post" asp-antiforgery="true" action="/company/@c.Id/menus/add" class="madd-row">
+                                    <input type="hidden" name="panel" value="@mp.Key" />
+                                    <input type="hidden" name="menuId" value="@m.MenuId" />
+                                    <div><strong>@m.MenuName</strong>@if (m.ParentId != 0) { <span class="faint small"> · under @(nameOf.TryGetValue(m.ParentId, out var pn) && pn.Length > 0 ? pn : $"#{m.ParentId}")</span> }</div>
+                                    <span class="mlink">@m.OnSelect</span>
+                                    <span class="morder">@m.Hierar</span>
+                                    <button type="submit" class="btn sm ghost">Add</button>
+                                </form>
+                            }
+                        </div>
                     </div>
-                </details>
+                }
+
+                @if (Model.Menu.Count == 0)
+                {
+                    <p class="card-pad muted">This company has no @mp.Name.ToLowerInvariant() rows yet. Press “+ Add menu”.</p>
+                }
+                else
+                {
+                    <div class="mlist" id="mlist">
+                        @foreach (var top in tops)
+                        {
+                            var kids = top.ParentId == 0 && byParent.TryGetValue(top.MenuId, out var k) ? k : new List<MenuStore.MenuRow>();
+                            var open = top.AId == openAid || top.MenuId == addedId || kids.Any(x => x.AId == openAid || x.MenuId == addedId);
+                            <section class="mgroup">
+                                @foreach (var m in new[] { top }.Concat(kids))
+                                {
+                                    var isKid = m != top;
+                                    var flags = new List<(string Text, string Cls, string Tip)>();
+                                    if (m.IsDash) flags.Add(("spacer", "", "The panel skips items named “-”"));
+                                    if (dupIds.Contains(m.MenuId)) flags.Add(("duplicate", "danger", "This company has this menu more than once"));
+                                    if (!m.InMaster) flags.Add(("extra", "", "Not in the master menu list"));
+                                    if (m.ParentId != 0 && !ids.Contains(m.ParentId)) flags.Add(("no parent", "danger", "Its parent menu is missing for this company"));
+                                    var rowHtml = $"{m.MenuName} {m.OnSelect} #{m.MenuId}";
+                                    if (isKid && m == kids[0]) { @:<div class="mkids" @(open ? "" : "hidden")>
+                                    }
+                                    <div class="mrow @(isKid ? "kid" : "top") @(m.Shown ? "" : "off") @(m.AId == openAid || m.MenuId == addedId ? "flash-row" : "")" id="m@(m.AId)" data-text="@rowHtml.ToLowerInvariant()" data-shown="@(m.Shown ? "1" : "0")">
+                                        @if (!isKid && kids.Count > 0)
+                                        {
+                                            <button type="button" class="mchev" aria-expanded="@(open ? "true" : "false")" aria-label="Open @top.MenuName">▶</button>
+                                        }
+                                        else { <span></span> }
+                                        <div class="mmain">
+                                            <span class="mname">@m.MenuName</span>
+                                            @foreach (var f in flags) { <span class="chip @f.Cls" title="@f.Tip">@f.Text</span> }
+                                            @if (!string.IsNullOrWhiteSpace(m.OnSelect) && m.OnSelect.Trim() != "#") { <span class="mlink">@m.OnSelect</span> }
+                                        </div>
+                                        <span class="mmeta">@(!isKid && kids.Count > 0 ? $"{kids.Count} items" + (kids.Any(x => !x.Shown) ? $" · {kids.Count(x => !x.Shown)} hidden" : "") : "")</span>
+                                        <span class="morder" title="Order">@m.Hierar</span>
+                                        <form method="post" asp-antiforgery="true" action="/company/@c.Id/menus/save" class="mtoggle">
+                                            <input type="hidden" name="panel" value="@mp.Key" />
+                                            <input type="hidden" name="aid" value="@m.AId" />
+                                            <input type="hidden" name="name" value="@m.MenuName" />
+                                            <input type="hidden" name="order" value="@m.Hierar" />
+                                            <input type="hidden" name="link" value="@m.OnSelect" />
+                                            <label class="switch" title="@(m.Shown ? "Shown - click to hide" : "Hidden - click to show")">
+                                                <input type="checkbox" name="shown" value="true" checked="@m.Shown" disabled="@(!canEdit)" aria-label="Show @m.MenuName" />
+                                                <span class="track"></span>
+                                            </label>
+                                        </form>
+                                        @if (canEdit) { <button type="button" class="btn sm ghost" data-medit="e@(m.AId)">Edit</button> } else { <span></span> }
+                                    </div>
+                                    @if (canEdit)
+                                    {
+                                        <div class="medit" id="e@(m.AId)" hidden>
+                                            <form method="post" asp-antiforgery="true" action="/company/@c.Id/menus/save">
+                                                <input type="hidden" name="panel" value="@mp.Key" />
+                                                <input type="hidden" name="aid" value="@m.AId" />
+                                                <input type="hidden" name="shown" value="@(m.Shown ? "true" : "false")" />
+                                                <label class="field"><span>Name</span><input name="name" class="input" value="@m.MenuName" maxlength="@mp.NameMax" required /></label>
+                                                <label class="field"><span>Order</span><input name="order" class="input mono" value="@m.Hierar" maxlength="20" inputmode="decimal" /></label>
+                                                <label class="field"><span>Page (link)</span><input name="link" class="input mono" value="@m.OnSelect" maxlength="@mp.LinkMax" placeholder="no link" /></label>
+                                                <button type="submit" class="btn sm">Save</button>
+                                                <button type="button" class="btn sm ghost" data-medit="e@(m.AId)">Cancel</button>
+                                            </form>
+                                        </div>
+                                    }
+                                    if (isKid && m == kids[^1]) { @:</div>
+                                    }
+                                }
+                            </section>
+                        }
+                    </div>
+                    <p class="find-empty card-pad" id="mempty" hidden>No results. Try a different word or clear the search.</p>
+                }
             }
             break;
 
         case "dashboard":
-            <div class="card-pad" style="border-bottom:1px solid var(--line)">
-                <p class="muted small">
-                    “As today” = the box stays exactly as now for this company. Boxes marked <span class="chip">hide only</span> show data that
-                    only some companies have, so they can be hidden but not switched on.
+            <div class="card-pad" style="border-bottom:1px solid var(--line); padding-top:10px; padding-bottom:10px">
+                <p class="muted small" style="margin:0">
+                    “Default” keeps the tile as it is now for this company. Tiles marked <span class="chip">hide only</span> show data that
+                    only some companies have, so they can be hidden but not turned on.
                 </p>
+            </div>
+            <div class="field-head dash-row" aria-hidden="true">
+                <span>Tile</span>
+                <span class="fh-ctl"><span>Show</span><span>Width</span><span>Title</span></span>
+                <span></span>
             </div>
             <div class="list">
                 @foreach (var b in Catalog.Dashboard)
@@ -686,7 +876,7 @@
                     if (showInh is not null) inhParts.Add(showInh.Value == "show" ? "Shown" : "Hidden");
                     if (widthInh is not null) inhParts.Add(Catalog.DashWidths.FirstOrDefault(w => w.Value == widthInh.Value).Label ?? widthInh.Value!);
                     if (titleInh is not null) inhParts.Add($"“{titleInh.Value}”");
-                    <form method="post" asp-antiforgery="true" action="/company/@c.Id/dashboard/save" class="setting field-row">
+                    <form method="post" asp-antiforgery="true" action="/company/@c.Id/dashboard/save" class="setting field-row dash-row">
                         <input type="hidden" name="block" value="@b.Key" />
                         <div>
                             <div class="setting-title">
@@ -695,22 +885,22 @@
                                 @if (inhParts.Count > 0) { <span class="chip info">All companies: @string.Join(" · ", inhParts)</span> }
                                 @if (!b.CanShow) { <span class="chip">hide only</span> }
                             </div>
-                            <div class="setting-meta">Today: @b.Note<span class="tech"> · <span class="mono">dash.@b.Key</span></span></div>
+                            <div class="setting-meta">Default: @b.Note<span class="tech"> · <span class="mono">dash.@b.Key</span></span></div>
                         </div>
                         <fieldset class="field-controls" disabled="@(!canEdit)">
                             <legend class="sr-only">@b.Today</legend>
-                            <label class="field">Show
+                            <label class="field"><span class="lbl">Show</span>
                                 <select name="show" class="input">
-                                    <option value="">As today</option>
+                                    <option value="">Default</option>
                                     @if (b.CanShow) { <option value="show" selected="@(showOwn?.Value == "show")">Show</option> }
                                     <option value="hide" selected="@(showOwn?.Value == "hide")">Hide</option>
                                 </select>
                             </label>
                             @if (b.CanResize)
                             {
-                                <label class="field">Width
+                                <label class="field"><span class="lbl">Width</span>
                                     <select name="width" class="input">
-                                        <option value="">As today</option>
+                                        <option value="">Default</option>
                                         @foreach (var w in Catalog.DashWidths)
                                         {
                                             <option value="@w.Value" selected="@(widthOwn?.Value == w.Value)">@w.Label</option>
@@ -718,12 +908,14 @@
                                     </select>
                                 </label>
                             }
+                            else { <span class="faint small na">—</span> }
                             @if (b.HasTitle)
                             {
-                                <label class="field">Title
+                                <label class="field"><span class="lbl">Title</span>
                                     <input name="title" class="input" value="@titleOwn?.Value" maxlength="100" placeholder="@(titleInh?.Value ?? b.Today)" />
                                 </label>
                             }
+                            else { <span class="faint small na">—</span> }
                         </fieldset>
                         <div class="actions">@if (canEdit) { <button type="submit" class="btn sm">Save</button> }</div>
                     </form>
@@ -732,93 +924,126 @@
             break;
 
         case "panel":
-            <div class="card-pad stack" style="border-bottom:1px solid var(--line); gap:12px">
-                <div class="row">
-                    @foreach (var pn in SettingsCatalog.PanelNames)
-                    {
-                        <a class="btn sm @(pn.Key == Model.SettingsPanel ? "" : "ghost")" href="/company/@c.Id/panel?panel=@pn.Key"
-                           aria-current="@(pn.Key == Model.SettingsPanel ? "page" : null)">@pn.Name <span class="faint">@Model.SettingsCountByPanel.GetValueOrDefault(pn.Key)</span></a>
-                    }
+            {
+                ConfigStore.Entry? OwnOf(SettingsCatalog.Setting s) { ConfigStore.Entry? e; if (s.Kind == "label") Model.DashLabels.Own.TryGetValue(s.Key, out e); else Model.Layer.Own.TryGetValue(s.Key, out e); return e; }
+                ConfigStore.Entry? InhOf(SettingsCatalog.Setting s) { ConfigStore.Entry? e; if (s.Kind == "label") Model.DashLabels.Inherited.TryGetValue(s.Key, out e); else Model.Layer.Inherited.TryGetValue(s.Key, out e); return e; }
+                var groups = Model.Settings.GroupBy(s => s.Page, StringComparer.OrdinalIgnoreCase)
+                                           .Select(g => (Page: g.Key, Rows: g.ToList(), Changed: g.Count(s => OwnOf(s) is not null)))
+                                           .OrderBy(g => HasPageTitle(g.Page) ? PageTitle(g.Page) : g.Page, StringComparer.OrdinalIgnoreCase).ToList();
+                var startPage = groups.FirstOrDefault(g => string.Equals(g.Page, Model.SettingsPage, StringComparison.OrdinalIgnoreCase)).Page ?? groups.FirstOrDefault().Page;
+                var totalChanged = groups.Sum(g => g.Changed);
+                string Slug(string page) => "pg-" + System.Text.RegularExpressions.Regex.Replace(page.ToLowerInvariant(), "[^a-z0-9]+", "-");
+
+                <div class="card-pad row" style="justify-content:space-between; border-bottom:1px solid var(--line)">
+                    <div class="row">
+                        @foreach (var pn in SettingsCatalog.PanelNames)
+                        {
+                            <a class="btn sm @(pn.Key == Model.SettingsPanel ? "" : "ghost")" href="/company/@c.Id/panel?panel=@pn.Key"
+                               aria-current="@(pn.Key == Model.SettingsPanel ? "page" : null)">@pn.Name <span class="faint">@Model.SettingsCountByPanel.GetValueOrDefault(pn.Key)</span></a>
+                        }
+                    </div>
+                    <span class="faint small ps-legend">
+                        <b>Default</b> = built-in rule · <b>On / Off</b> saves at once · <span class="chip danger">Advanced</span> test on a test company first
+                    </span>
                 </div>
-                <form method="get" action="/company/@c.Id/panel" class="row" role="search">
-                    <input type="hidden" name="panel" value="@Model.SettingsPanel" />
-                    <label class="sr-only" for="pg">Page</label>
-                    <select id="pg" name="page" class="input" style="max-width:320px" onchange="this.form.submit()">
-                        <option value="">All pages (@Model.SettingsPages.Sum(p => p.Count))</option>
-                        @foreach (var pg in Model.SettingsPages)
-                        {
-                            <option value="@pg.Page" selected="@(string.Equals(pg.Page, Model.SettingsPage, StringComparison.OrdinalIgnoreCase))">@(HasPageTitle(pg.Page) ? $"{PageTitle(pg.Page)} - {pg.Page}" : pg.Page) (@pg.Count)</option>
-                        }
-                    </select>
-                    @* Searching is done by "Find on this page" below (all rows of the panel are on the page). An old ?q= link still works. *@
-                    @if (!string.IsNullOrEmpty(Model.SettingsQuery))
-                    {
-                        <input type="hidden" name="q" value="@Model.SettingsQuery" />
+                @if (!string.IsNullOrEmpty(Model.SettingsQuery))
+                {
+                    <div class="card-pad" style="border-bottom:1px solid var(--line)">
                         <span class="chip info">Filtered: “@Model.SettingsQuery”</span>
-                        <a class="small" href="/company/@c.Id/panel?panel=@Model.SettingsPanel&page=@Model.SettingsPage">Show all</a>
-                    }
-                </form>
-                <p class="faint small">Choose a page above, or type a word like “withdraw”, “kyc” or “pv” in “Find on this page” below. “As today” = the page keeps working exactly as now (see the “Today” line).
-                    <span class="chip danger">Advanced - test first</span> settings can stop a page working for a company whose data is different - change them only after testing.</p>
-            </div>
-            @if (Model.Settings.Count == 0)
-            {
-                <p class="card-pad muted">No settings here yet@(Model.SettingsCountByPanel.GetValueOrDefault(Model.SettingsPanel) == 0 ? " - this panel's pages are still being converted" : " for this search").</p>
-            }
-            else
-            {
-                <div class="list">
-                    @foreach (var grp in Model.Settings.GroupBy(s => s.Page, StringComparer.OrdinalIgnoreCase))
-                    {
-                        <div class="group-head">
-                            @if (HasPageTitle(grp.Key)) { <span>@PageTitle(grp.Key)</span> <span class="page-file">@grp.Key</span> }
-                            else { @grp.Key }
+                        <a class="small" href="/company/@c.Id/panel?panel=@Model.SettingsPanel">Show all</a>
+                    </div>
+                }
+                @if (groups.Count == 0)
+                {
+                    <p class="card-pad muted">No settings here yet@(Model.SettingsCountByPanel.GetValueOrDefault(Model.SettingsPanel) == 0 ? " - this panel's pages are still being converted" : " for this search").</p>
+                    break;
+                }
+                <div class="ps" id="ps">
+                    <aside class="ps-nav" aria-label="Pages">
+                        <input type="search" class="input" id="ps-find" placeholder="Search settings, e.g. withdraw, KYC, PV" aria-label="Find a setting" />
+                        <label class="small row" style="gap:6px; flex-wrap:nowrap"><input type="checkbox" id="ps-changed" /> Show only changed settings (@totalChanged)</label>
+                        <div class="ps-pages" id="ps-pages">
+                            @foreach (var g in groups)
+                            {
+                                <button type="button" class="ps-link @(g.Page == startPage ? "active" : "")" data-page="@Slug(g.Page)" data-file="@g.Page" title="@g.Page">
+                                    @{
+                                        var gt = HasPageTitle(g.Page) ? PageTitle(g.Page) : g.Page;
+                                        // Several pages share a title (e.g. four "Home" pages) - add the file name so they can be told apart.
+                                        var dupTitle = groups.Count(x => string.Equals(HasPageTitle(x.Page) ? PageTitle(x.Page) : x.Page, gt, StringComparison.OrdinalIgnoreCase)) > 1;
+                                    }
+                                    <span class="t">@gt@if (dupTitle) { <span class="faint" style="font-weight:400"> · @System.IO.Path.GetFileNameWithoutExtension(g.Page)</span> }</span>
+                                    <span class="n">@if (g.Changed > 0) { <span class="chip brand" title="@g.Changed changed for this company">@g.Changed</span> }<span class="chip" title="@g.Rows.Count settings on this page">@g.Rows.Count</span></span>
+                                    @if (HasPageTitle(g.Page)) { <span class="file">@g.Page</span> }
+                                </button>
+                            }
                         </div>
-                        @foreach (var s in grp)
+                    </aside>
+                    <div class="ps-main">
+                        @foreach (var g in groups)
                         {
-                            ConfigStore.Entry? own = null, inh = null;
-                            if (s.Kind == "label") { Model.DashLabels.Own.TryGetValue(s.Key, out own); Model.DashLabels.Inherited.TryGetValue(s.Key, out inh); }
-                            else { Model.Layer.Own.TryGetValue(s.Key, out own); Model.Layer.Inherited.TryGetValue(s.Key, out inh); }
-                            string Show(ConfigStore.Entry e) => s.Kind == "switch" ? (e.IsEnabled ? "On" : "Off") : e.Value ?? "";
-                            <form method="post" asp-antiforgery="true" action="/company/@c.Id/panel/save" class="setting"
-                                  data-advanced="@(s.Advanced ? "1" : null)">
-                                <input type="hidden" name="key" value="@s.Key" />
-                                <input type="hidden" name="panel" value="@Model.SettingsPanel" />
-                                <input type="hidden" name="page" value="@Model.SettingsPage" />
-                                <input type="hidden" name="q" value="@Model.SettingsQuery" />
-                                <div>
-                                    <div class="setting-title">
-                                        <strong>@s.Label</strong>
-                                        @if (s.Advanced) { <span class="chip danger" title="Chooses which query / save / layout runs. Turning it on for a company whose data is different can break this page.">Advanced - test first</span> }
-                                        @if (own is not null) { <span class="chip brand">changed: @Show(own)</span> }
-                                        @if (inh is not null) { <span class="chip info">All companies: @Show(inh)</span> }
-                                    </div>
-                                    <div class="setting-meta">Today: @(s.Today ?? "the page's own rule")<span class="tech"> · <span class="mono">@s.Key</span></span></div>
+                            <section class="ps-group" id="@Slug(g.Page)" hidden="@(g.Page != startPage)">
+                                <div class="ps-head">
+                                    <h2>@(HasPageTitle(g.Page) ? PageTitle(g.Page) : g.Page)</h2>
+                                    @if (HasPageTitle(g.Page)) { <span class="page-file">@g.Page</span> }
+                                    <span class="faint small">@g.Rows.Count settings@(g.Changed > 0 ? $" · {g.Changed} changed" : "")</span>
                                 </div>
-                                @if (s.Kind == "switch")
+                                @foreach (var s in g.Rows)
                                 {
-                                    var st = own is null ? "" : own.IsEnabled ? "on" : "off";
-                                    <fieldset class="row" style="border:0; margin:0; padding:0" disabled="@(!canEdit)">
-                                        <legend class="sr-only">@s.Label</legend>
-                                        <div class="seg">
-                                            <label><input type="radio" name="value" value="" checked="@(st == "")" />As today</label>
-                                            <label><input type="radio" name="value" value="on" checked="@(st == "on")" />On</label>
-                                            <label><input type="radio" name="value" value="off" checked="@(st == "off")" />Off</label>
+                                    var own = OwnOf(s); var inh = InhOf(s);
+                                    string Show(ConfigStore.Entry e) => s.Kind == "switch" ? (e.IsEnabled ? "On" : "Off") : e.Value ?? "";
+                                    // What the panel does for this company today, without any Super Admin setting.
+                                    bool? builtIn = s.Kind == "switch" ? TodayRule.For(s.Today, c.Id) : null;
+                                    // What the panel does now, after this company's / All companies' setting.
+                                    bool? current = own is not null ? own.IsEnabled : inh is not null ? inh.IsEnabled : builtIn;
+                                    <form method="post" asp-antiforgery="true" action="/company/@c.Id/panel/save" class="ps-row setting"
+                                          data-advanced="@(s.Advanced ? "1" : null)" data-changed="@(own is not null ? "1" : "0")"
+                                          data-text="@($"{s.Label} {s.Today} {s.Key}".ToLowerInvariant())">
+                                        <input type="hidden" name="key" value="@s.Key" />
+                                        <input type="hidden" name="panel" value="@Model.SettingsPanel" />
+                                        <input type="hidden" name="page" value="@g.Page" />
+                                        <input type="hidden" name="q" value="@Model.SettingsQuery" />
+                                        <div>
+                                            <div class="setting-title">
+                                                <span>@s.Label</span>
+                                                @if (s.Advanced) { <span class="chip danger" title="Chooses which query / save / layout runs. Turning it on for a company whose data is different can break this page.">Advanced</span> }
+                                                @if (s.Kind == "switch" && current is not null)
+                                                {
+                                                    <span class="chip @(current == true ? "ok" : "")" title="What this page does for this company right now">Currently @(current == true ? "On" : "Off")</span>
+                                                }
+                                                @if (own is not null) { <span class="chip brand">Changed</span> }
+                                                else if (inh is not null) { <span class="chip info">Set for all companies: @Show(inh)</span> }
+                                            </div>
+                                            <div class="setting-meta">Built-in rule: @(s.Today ?? "decided by the page")<span class="tech"> · <span class="mono">@s.Key</span></span></div>
                                         </div>
-                                    </fieldset>
+                                        <div class="ps-ctl">
+                                            @if (s.Kind == "switch")
+                                            {
+                                                var st = own is null ? "" : own.IsEnabled ? "on" : "off";
+                                                <fieldset style="border:0; margin:0; padding:0" disabled="@(!canEdit)">
+                                                    <legend class="sr-only">@s.Label</legend>
+                                                    <div class="seg" data-autosave>
+                                                        <label title="Use the built-in rule"><input type="radio" name="value" value="" checked="@(st == "")" />Default@(builtIn is null || inh is not null ? "" : builtIn == true ? " (On)" : " (Off)")</label>
+                                                        <label><input type="radio" name="value" value="on" checked="@(st == "on")" />On</label>
+                                                        <label><input type="radio" name="value" value="off" checked="@(st == "off")" />Off</label>
+                                                    </div>
+                                                </fieldset>
+                                            }
+                                            else
+                                            {
+                                                <label>
+                                                    <span class="sr-only">@s.Label</span>
+                                                    <input name="value" class="input" value="@own?.Value" placeholder="@(inh?.Value ?? "Default")"
+                                                           inputmode="@(s.Kind == "number" ? "decimal" : "text")" maxlength="@(s.Kind == "label" ? 500 : 1000)" disabled="@(!canEdit)" />
+                                                </label>
+                                                <div class="actions">@if (canEdit) { <button type="submit" class="btn sm">Save</button> }</div>
+                                            }
+                                        </div>
+                                    </form>
                                 }
-                                else
-                                {
-                                    <label>
-                                        <span class="sr-only">@s.Label</span>
-                                        <input name="value" class="input" value="@own?.Value" placeholder="@(inh?.Value ?? "as today")"
-                                               inputmode="@(s.Kind == "number" ? "decimal" : "text")" maxlength="@(s.Kind == "label" ? 500 : 1000)" disabled="@(!canEdit)" />
-                                    </label>
-                                }
-                                <div class="actions">@if (canEdit) { <button type="submit" class="btn sm">Save</button> }</div>
-                            </form>
+                            </section>
                         }
-                    }
+                        <p class="ps-empty" id="ps-empty" hidden>No results. Try a different word or clear the search.</p>
+                    </div>
                 </div>
             }
             break;
@@ -854,7 +1079,7 @@
                                         }
                                         @if (ch.OldValue is not null) { <span class="old">@R(ch.OldValue)</span> }
                                         →
-                                        @(ch.NewValue is null ? "reset (as today)" : R(ch.NewValue))
+                                        @(ch.NewValue is null ? "reset to default" : R(ch.NewValue))
                                     </td>
                                     <td class="hide-sm small muted">@ch.ChangedBy</td>
                                 </tr>
@@ -866,3 +1091,186 @@
             break;
     }
 </div>
+
+@section Scripts {
+    @if (Model.Tab == "master" && Model.Master is not null)
+    {
+        <script>
+            (function () {
+                var cities = @Json.Serialize(Model.Cities.Select(x => new { c = x.Code, n = x.Name, s = x.State }));
+                var state = document.getElementById('nc-state'), city = document.getElementById('nc-city');
+                if (!state || !city) return;
+                function fill() {
+                    var keep = city.value || city.getAttribute('data-selected') || '';
+                    city.setAttribute('data-selected', '');
+                    city.length = 0;
+                    city.add(new Option(state.value ? '- choose city -' : '- choose state first -', ''));
+                    var found = false;
+                    cities.forEach(function (x) {
+                        if (String(x.s) !== state.value) return;
+                        var sel = String(x.c) === String(keep); found = found || sel;
+                        city.add(new Option(x.n, x.c, false, sel));
+                    });
+                    if (keep && !found && state.getAttribute('data-first') !== 'done') city.add(new Option('Code ' + keep + ' (not in this state)', keep, false, true));
+                    state.setAttribute('data-first', 'done');
+                }
+                state.addEventListener('change', function () { city.value = ''; fill(); });
+                fill();
+            })();
+        </script>
+    }
+    @if (Model.Tab == "menus")
+    {
+        <script>
+            (function () {
+                var list = document.getElementById('mlist');
+                // Shown / hidden switch: saves at once.
+                document.querySelectorAll('form.mtoggle input[name=shown]').forEach(function (cb) {
+                    cb.addEventListener('change', function () { cb.form.requestSubmit(); });
+                    // Cancelled in the confirmation dialog: put the switch back.
+                    cb.form.addEventListener('sa:cancel', function () { cb.checked = !cb.checked; cb.form.classList.remove('dirty'); });
+                });
+                // Edit / Cancel open and close the row's edit box.
+                document.querySelectorAll('[data-medit]').forEach(function (b) {
+                    b.addEventListener('click', function () {
+                        var box = document.getElementById(b.getAttribute('data-medit'));
+                        box.hidden = !box.hidden;
+                        if (!box.hidden) { var i = box.querySelector('input[name=name]'); if (i) i.focus(); }
+                    });
+                });
+                // Open / close a group.
+                function setOpen(group, open) {
+                    var kids = group.querySelector('.mkids'), chev = group.querySelector('.mchev');
+                    if (kids) kids.hidden = !open;
+                    if (chev) chev.setAttribute('aria-expanded', open ? 'true' : 'false');
+                }
+                document.querySelectorAll('.mchev').forEach(function (b) {
+                    b.addEventListener('click', function () { var g = b.closest('.mgroup'); setOpen(g, b.getAttribute('aria-expanded') !== 'true'); });
+                });
+                document.querySelectorAll('.mrow.top .mname').forEach(function (n) {
+                    n.addEventListener('click', function () { var b = n.closest('.mgroup').querySelector('.mchev'); if (b) b.click(); });
+                    n.style.cursor = 'pointer';
+                });
+                var expand = document.getElementById('mexpand');
+                if (expand) expand.addEventListener('click', function () {
+                    var open = expand.textContent === 'Expand all';
+                    document.querySelectorAll('.mgroup').forEach(function (g) { setOpen(g, open); });
+                    expand.textContent = open ? 'Collapse all' : 'Expand all';
+                });
+                // Find + Shown / Hidden filter.
+                var find = document.getElementById('mfind'), empty = document.getElementById('mempty');
+                function apply() {
+                    if (!list) return;
+                    var words = (find.value || '').toLowerCase().split(/\s+/).filter(Boolean);
+                    var mode = (document.querySelector('input[name=mfilter]:checked') || {}).value || 'all';
+                    var filtering = words.length > 0 || mode !== 'all', any = false;
+                    list.querySelectorAll('.mgroup').forEach(function (g) {
+                        var groupHit = false;
+                        g.querySelectorAll('.mrow').forEach(function (r) {
+                            var t = r.getAttribute('data-text') || '';
+                            var ok = words.every(function (w) { return t.indexOf(w) >= 0; })
+                                && (mode === 'all' || (mode === 'on') === (r.getAttribute('data-shown') === '1'));
+                            r.hidden = filtering && !ok;
+                            if (ok) groupHit = true;
+                        });
+                        var top = g.querySelector('.mrow.top');
+                        if (filtering && groupHit && top) top.hidden = false;   // keep the heading of a match
+                        g.hidden = filtering && !groupHit;
+                        if (filtering && groupHit) setOpen(g, true);
+                        if (groupHit) any = true;
+                    });
+                    if (empty) empty.hidden = any;
+                    if (!filtering) list.querySelectorAll('.mrow').forEach(function (r) { r.hidden = false; });
+                }
+                if (find) find.addEventListener('input', apply);
+                document.querySelectorAll('input[name=mfilter]').forEach(function (r) { r.addEventListener('change', apply); });
+                // "+ Add menu" panel and its own find box.
+                var addBtn = document.getElementById('maddbtn'), add = document.getElementById('madd');
+                if (addBtn && add) addBtn.addEventListener('click', function () {
+                    add.hidden = !add.hidden;
+                    addBtn.setAttribute('aria-expanded', add.hidden ? 'false' : 'true');
+                    if (!add.hidden) document.getElementById('maddfind').focus();
+                });
+                var addFind = document.getElementById('maddfind');
+                if (addFind) addFind.addEventListener('input', function () {
+                    var w = addFind.value.toLowerCase().split(/\s+/).filter(Boolean);
+                    add.querySelectorAll('.madd-row').forEach(function (r) {
+                        var t = r.textContent.toLowerCase();
+                        r.hidden = !w.every(function (x) { return t.indexOf(x) >= 0; });
+                    });
+                });
+                // Back after a save: go to the saved row (its group is already open).
+                var saved = document.querySelector('.mrow.flash-row');
+                if (saved && !(add && !add.hidden)) {
+                    setTimeout(function () { saved.scrollIntoView({ block: 'center' }); }, 0);
+                    setTimeout(function () { saved.classList.remove('flash-row'); }, 2500);
+                }
+            })();
+        </script>
+    }
+@if (Model.Tab == "panel")
+    {
+        <script>
+            (function () {
+                var ps = document.getElementById('ps'); if (!ps) return;
+                var links = Array.prototype.slice.call(ps.querySelectorAll('.ps-link'));
+                var groups = Array.prototype.slice.call(ps.querySelectorAll('.ps-group'));
+                var find = document.getElementById('ps-find'), onlyChanged = document.getElementById('ps-changed'), empty = document.getElementById('ps-empty');
+                var current = (links.filter(function (l) { return l.classList.contains('active'); })[0] || links[0]).getAttribute('data-page');
+                function showPage(id) {
+                    current = id;
+                    links.forEach(function (l) { l.classList.toggle('active', l.getAttribute('data-page') === id); });
+                    groups.forEach(function (g) { g.hidden = g.id !== id; g.querySelectorAll('.ps-row').forEach(function (r) { r.hidden = false; }); });
+                    empty.hidden = true;
+                    var l = links.filter(function (x) { return x.getAttribute('data-page') === id; })[0];
+                    if (l) { var u = new URL(location.href); u.searchParams.set('page', l.getAttribute('data-file')); history.replaceState(null, '', u); }
+                }
+                links.forEach(function (l) {
+                    l.addEventListener('click', function () {
+                        if (find.value) find.value = '';
+                        if (onlyChanged.checked) onlyChanged.checked = false;
+                        showPage(l.getAttribute('data-page'));
+                        ps.querySelector('.ps-main').scrollIntoView({ block: 'start' });
+                    });
+                });
+                function apply() {
+                    var words = find.value.toLowerCase().split(/\s+/).filter(Boolean), oc = onlyChanged.checked;
+                    if (!words.length && !oc) { showPage(current); links.forEach(function (l) { l.hidden = false; }); return; }
+                    var any = false;
+                    groups.forEach(function (g) {
+                        var hit = 0;
+                        g.querySelectorAll('.ps-row').forEach(function (r) {
+                            var t = r.getAttribute('data-text') || '';
+                            var ok = words.every(function (w) { return t.indexOf(w) >= 0; }) && (!oc || r.getAttribute('data-changed') === '1');
+                            r.hidden = !ok; if (ok) hit++;
+                        });
+                        g.hidden = hit === 0;
+                        var l = links.filter(function (x) { return x.getAttribute('data-page') === g.id; })[0];
+                        if (l) { l.hidden = hit === 0; l.classList.remove('active'); }
+                        if (hit) any = true;
+                    });
+                    empty.hidden = any;
+                }
+                find.addEventListener('input', apply);
+                onlyChanged.addEventListener('change', apply);
+                // Default / On / Off saves at once; a cancelled confirmation puts the old choice back.
+                ps.querySelectorAll('[data-autosave]').forEach(function (seg) {
+                    var checked = seg.querySelector('input:checked');
+                    seg.setAttribute('data-prev', checked ? checked.value : '');
+                    seg.addEventListener('change', function () { seg.closest('form').requestSubmit(); });
+                });
+                document.addEventListener('sa:cancel', function (e) {
+                    var seg = e.target.querySelector && e.target.querySelector('[data-autosave]');
+                    if (!seg) return;
+                    var prev = seg.getAttribute('data-prev');
+                    seg.querySelectorAll('input').forEach(function (i) { i.checked = i.value === prev; });
+                    e.target.classList.remove('dirty');
+                });
+                document.addEventListener('submit', function (e) {
+                    var seg = e.target.querySelector && e.target.querySelector('[data-autosave]');
+                    if (seg && !e.defaultPrevented) e.target.classList.add('saving');
+                });
+            })();
+        </script>
+    }
+}

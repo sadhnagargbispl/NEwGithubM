@@ -1,73 +1,185 @@
-﻿@model IReadOnlyList<SuperAdmin.Data.CompanyStore.Company>
+﻿@model SuperAdmin.Data.DashboardStore.Summary
+@using SuperAdmin.Data
 @{
-    ViewData["Title"] = "Companies";
-    var q = ViewBag.Query as string;
+    ViewData["Title"] = "Dashboard";
+    var m = Model;
+    var inactive = m.Companies - m.Active;
+    var weeks = DashboardStore.Weeks;
+
+    // A rounded, even axis maximum (2, 4, 6, 8, 10 × 10^n) so the top and middle gridlines are whole numbers.
+    static int NiceMax(int v)
+    {
+        if (v <= 4) return 4;
+        var p = (int)Math.Pow(10, Math.Floor(Math.Log10(v)));
+        foreach (var f in new[] { 2, 4, 6, 8, 10 }) if (f * p >= v) return f * p;
+        return 10 * p;
+    }
+    var weekMax = NiceMax(m.PerWeek.Count == 0 ? 0 : m.PerWeek.Max(w => w.Count));
+    var areaMax = Math.Max(1, m.ByArea.Count == 0 ? 1 : m.ByArea.Max(a => a.Count));
+    var topMax = Math.Max(1, m.TopCompanies.Count == 0 ? 1 : m.TopCompanies.Max(a => a.Count));
+    var delta = m.ChangesInWindow - m.ChangesPrevWindow;
+    var fromDate = m.PerWeek.Count > 0 ? m.PerWeek[0].WeekStart : DateTime.Today;
 }
-@if (Context.Request.Query.ContainsKey("pick"))
-{
-    <div class="flash error" role="alert">First choose a company - in “Company” on the left, or with “Open” in the list below.</div>
-}
+
 <div class="page-head">
     <div>
-        <h1>Companies</h1>
-        <p class="muted">Pick a company to set how its panels look and work. Nothing changes on a panel until it is saved here.</p>
+        <h1>Dashboard</h1>
+        <p class="muted">An overview of all companies and the panel settings managed in Super Admin.</p>
     </div>
-    <form method="get" action="/" class="row" role="search">
-        <label class="sr-only" for="q">Search companies</label>
-        <input id="q" name="q" value="@q" class="input" style="width:240px" placeholder="Name, website or ID" />
-        <button type="submit" class="btn ghost">Search</button>
-        @if (User.IsInRole(SuperAdmin.Data.Roles.Owner))
+    <div class="row">
+        <a class="btn ghost" href="/companies">View all companies</a>
+        @if (User.IsInRole(Roles.Owner))
         {
             <a class="btn" href="/companies/new">+ New company</a>
         }
-    </form>
-</div>
-
-<div class="steps" aria-label="How to use Super Admin">
-    <div class="card step"><b>1</b><div><strong>Choose the company</strong><p class="muted">Click its row below, or pick it in “Company” on the left.</p></div></div>
-    <div class="card step"><b>2</b><div><strong>Choose what to change</strong><p class="muted">Business Terms, Joining &amp; Profile Forms, Logo &amp; Colours, Menus … on the left. Each page says what it changes.</p></div></div>
-    <div class="card step"><b>3</b><div><strong>Change and press Save</strong><p class="muted">Empty / “As today” = the panel stays as it is now. Every save is in the Change log.</p></div></div>
-</div>
-
-<div class="card">
-    <div class="table-wrap">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Company</th>
-                    <th class="hide-sm">Website</th>
-                    <th>Status</th>
-                    <th style="text-align:right">Settings</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr data-href="/company/0">
-                    <td class="faint">0</td>
-                    <td><strong>All companies</strong><div class="faint small">The default every company starts from</div></td>
-                    <td class="hide-sm faint">—</td>
-                    <td><span class="chip info">Default</span></td>
-                    <td class="num">—</td>
-                    <td><a class="btn ghost sm" href="/company/0">Open</a></td>
-                </tr>
-                @foreach (var c in Model)
-                {
-                    <tr data-href="/company/@c.Id">
-                        <td class="faint">@c.Id</td>
-                        <td><strong>@c.Name</strong></td>
-                        <td class="hide-sm small muted">@c.Url</td>
-                        <td>@if (c.IsActive) { <span class="chip ok">Active</span> } else { <span class="chip">Inactive</span> }</td>
-                        <td class="num">@if (c.SettingsCount > 0) { <span class="chip brand">@c.SettingsCount changed</span> } else { <span class="faint small">nothing changed</span> }</td>
-                        <td><a class="btn ghost sm" href="/company/@c.Id">Open</a></td>
-                    </tr>
-                }
-                @if (Model.Count == 0)
-                {
-                    <tr><td colspan="6" class="muted" style="padding:28px 16px; text-align:center">No company matches “@q”.</td></tr>
-                }
-            </tbody>
-        </table>
     </div>
 </div>
-<p class="faint small" style="margin-top:10px">@Model.Count of @ViewBag.Total companies</p>
+
+@* ---- Headline numbers ---- *@
+<div class="kpis">
+    <a class="card kpi" href="/companies">
+        <span class="kpi-label">Companies</span>
+        <span class="kpi-value">@m.Companies</span>
+        <span class="kpi-sub"><span class="dot ok"></span>@m.Active active · @inactive inactive</span>
+    </a>
+    <a class="card kpi" href="/companies">
+        <span class="kpi-label">Companies with custom settings</span>
+        <span class="kpi-value">@m.Customised</span>
+        <span class="kpi-sub">of @m.Companies companies</span>
+    </a>
+    <div class="card kpi">
+        <span class="kpi-label">Settings changes · last @weeks weeks</span>
+        <span class="kpi-value">@m.ChangesInWindow</span>
+        <span class="kpi-sub">
+            @if (delta > 0) { <span class="trend up">▲ @delta</span> }
+            else if (delta < 0) { <span class="trend down">▼ @(-delta)</span> }
+            else { <span class="trend">No change</span> }
+            vs the @weeks weeks before
+        </span>
+    </div>
+    <div class="card kpi @(m.NeedsAttention.Count > 0 ? "attn" : "")">
+        <span class="kpi-label">Needs attention</span>
+        <span class="kpi-value">@m.NeedsAttention.Count</span>
+        <span class="kpi-sub">@(m.NeedsAttention.Count == 0 ? "All active companies are set up" : "Active companies with missing setup")</span>
+    </div>
+</div>
+
+<div class="dash-grid two">
+    @* ---- Weekly changes (column chart) ---- *@
+    <section class="card chart-card" aria-labelledby="ch-weeks">
+        <div class="chart-head">
+            <h2 id="ch-weeks">Settings changes per week</h2>
+            <span class="faint small">Since @fromDate.ToString("d MMM yyyy")</span>
+        </div>
+        @if (m.ChangesInWindow == 0)
+        {
+            <p class="chart-empty">No settings were changed in the last @weeks weeks.</p>
+        }
+        else
+        {
+            <div class="vchart" aria-hidden="true">
+                <div class="vgrid"><span data-v="@weekMax"></span><span data-v="@(weekMax / 2)"></span><span data-v="0"></span></div>
+                <div class="vcols">
+                    @for (var i = 0; i < m.PerWeek.Count; i++)
+                    {
+                        var w = m.PerWeek[i];
+                        var h = w.Count == 0 ? 0 : (int)Math.Max(3, Math.Round(w.Count * 200.0 / weekMax));
+                        <div class="vcol" tabindex="0">
+                            <div class="vbar" style="height:@(h)px"></div>
+                            <span class="tip"><strong>@w.Count</strong> @(w.Count == 1 ? "change" : "changes")<br /><span class="faint">Week of @w.WeekStart.ToString("d MMM")</span></span>
+                            <span class="vx">@(i % 2 == 0 || i == m.PerWeek.Count - 1 ? w.WeekStart.ToString("d MMM") : "")</span>
+                        </div>
+                    }
+                </div>
+            </div>
+            <table class="sr-only">
+                <caption>Settings changes per week</caption>
+                <thead><tr><th>Week starting</th><th>Changes</th></tr></thead>
+                <tbody>@foreach (var w in m.PerWeek) { <tr><td>@w.WeekStart.ToString("d MMM yyyy")</td><td>@w.Count</td></tr> }</tbody>
+            </table>
+        }
+    </section>
+
+    @* ---- Changes by section (bar chart) ---- *@
+    <section class="card chart-card" aria-labelledby="ch-area">
+        <div class="chart-head">
+            <h2 id="ch-area">Changes by section</h2>
+            <span class="faint small">Last @weeks weeks</span>
+        </div>
+        @if (m.ByArea.Count == 0)
+        {
+            <p class="chart-empty">No changes in this period.</p>
+        }
+        else
+        {
+            <ul class="hbars">
+                @foreach (var a in m.ByArea)
+                {
+                    <li title="@a.Name: @a.Count">
+                        <span class="hb-label">@a.Name</span>
+                        <span class="hb-track"><span class="hb-bar" style="width:@((a.Count * 100.0 / areaMax).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+                        <span class="hb-val">@a.Count</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+<div class="dash-grid two-even pair">
+    @* ---- Most customised companies ---- *@
+    <section class="card chart-card" aria-labelledby="ch-top">
+        <div class="chart-head">
+            <h2 id="ch-top">Most customised companies</h2>
+            <span class="faint small">Saved settings</span>
+        </div>
+        @if (m.TopCompanies.Count == 0)
+        {
+            <p class="chart-empty">No company has custom settings yet.</p>
+        }
+        else
+        {
+            <ul class="hbars links">
+                @foreach (var t in m.TopCompanies)
+                {
+                    <li>
+                        <a href="/company/@t.CompanyId" title="Open @t.Name">
+                            <span class="hb-label">@t.Name</span>
+                            <span class="hb-track"><span class="hb-bar" style="width:@((t.Count * 100.0 / topMax).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+                            <span class="hb-val">@t.Count</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    @* ---- Needs attention ---- *@
+    <section class="card chart-card" aria-labelledby="ch-attn">
+        <div class="chart-head">
+            <h2 id="ch-attn">Needs attention</h2>
+            <span class="faint small">Active companies</span>
+        </div>
+        @if (m.NeedsAttention.Count == 0)
+        {
+            <p class="chart-empty ok">✓ Every active company has a database connection and a website address.</p>
+        }
+        else
+        {
+            <ul class="attn-list">
+                @foreach (var a in m.NeedsAttention.Take(8))
+                {
+                    <li>
+                        <span class="attn-ic" aria-hidden="true">!</span>
+                        <span class="attn-txt"><strong>@a.Name</strong><span class="faint small">@a.Problem</span></span>
+                        <a class="btn ghost sm" href="/company/@a.CompanyId/@a.Tab">Fix</a>
+                    </li>
+                }
+            </ul>
+            @if (m.NeedsAttention.Count > 8)
+            {
+                <p class="faint small" style="margin:8px 0 0">and @(m.NeedsAttention.Count - 8) more</p>
+            }
+        }
+    </section>
+</div>

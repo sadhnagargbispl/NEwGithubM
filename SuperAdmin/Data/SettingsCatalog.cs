@@ -107,3 +107,47 @@ public sealed class SettingsCatalog
     private static bool Valid(Setting s) =>
         KeyShape.IsMatch(s.Key) && s.Kind is "switch" or "text" or "number" or "label" && !string.IsNullOrWhiteSpace(s.Label);
 }
+
+/// <summary>
+/// Reads the catalogue's "today" text of a switch ("On for 1108, 1111 - off for others",
+/// "On for all companies except 1074", "Off for 1110 - on for others" ...) and says whether the
+/// panel has it on or off for one company right now. Null = the text has no clear rule.
+/// </summary>
+public static class TodayRule
+{
+    private static readonly System.Text.RegularExpressions.Regex Item = new(@"^\s*(\d+)\s*(?:-\s*(\d+))?\s*$");
+
+    private static HashSet<int>? Ids(string list)
+    {
+        var set = new HashSet<int>();
+        foreach (var part in list.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var m = Item.Match(part);
+            if (!m.Success) return null;
+            var a = int.Parse(m.Groups[1].Value);
+            var b = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : a;
+            if (b < a || b - a > 1000) return null;
+            for (var i = a; i <= b; i++) set.Add(i);
+        }
+        return set.Count > 0 ? set : null;
+    }
+
+    public static bool? For(string? today, int companyId)
+    {
+        if (string.IsNullOrWhiteSpace(today) || companyId <= 0) return null;
+        var t = today.Trim();
+        var paren = t.IndexOf(" (", StringComparison.Ordinal);
+        if (paren > 0) t = t[..paren];
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"^On\s*(\(shown\)\s*)?for (every|all) compan(y|ies)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+
+        var m = System.Text.RegularExpressions.Regex.Match(t, @"^On for (?:all|every|everyone)(?: compan(?:y|ies))? except ([\d,\s-]+?)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return Ids(m.Groups[1].Value) is { } ex ? !ex.Contains(companyId) : null;
+
+        m = System.Text.RegularExpressions.Regex.Match(t, @"^Off for ([\d,\s-]+?)\s+-\s+on for others$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return Ids(m.Groups[1].Value) is { } off ? !off.Contains(companyId) : null;
+
+        m = System.Text.RegularExpressions.Regex.Match(t, @"^(?:Effectively )?On for ([\d,\s-]+?)(?:\s+only)?(?:\s+-\s+off for others)?\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return Ids(m.Groups[1].Value) is { } on ? on.Contains(companyId) : null;
+        return null;
+    }
+}

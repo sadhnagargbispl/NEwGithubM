@@ -13,11 +13,9 @@
 
 <div class="card">
     <ol class="card-pad stack small muted" style="margin:0; padding-left:34px">
-        <li>Fill the boxes and press <em>Check</em>. Everything is tried inside a transaction and undone - nothing changes - and you see what would change.</li>
-        <li>If there are no failures, type the password again and press <em>Apply</em>. Each database is saved only if all its objects changed without an error.</li>
-        <li>Only database names are changed: <span class="mono">pulstya..X</span>, <span class="mono">pulstya.dbo.X</span>, <span class="mono">pulstyainv..X</span> (the ending inv / select / invselect is kept). Columns like <span class="mono">a.pulstya</span>, table.column like <span class="mono">pulstyaTemp.Col</span>, parameters like <span class="mono">@@pulstya</span>, text in quotes like <span class="mono">'https://pulstya.com'</span> and comments are left as they are.</li>
-        <li>After <em>Check</em>, read the list of what would change in each object before you press <em>Apply</em>.</li>
-    </ol>
+        <li>Fill the boxes and press <em>Check</em>. Everything is tried inside a transaction and undone, so nothing changes; you get a list of what would change in each object.</li>
+        <li>Read that list. If there are no failures, type the password again and press <em>Apply</em>. Each database is saved only if all its objects change without an error.</li>
+        <li>Only database names are changed: <span class="mono">pulstya..X</span>, <span class="mono">pulstya.dbo.X</span>, <span class="mono">pulstyainv..X</span> (the ending inv / select / invselect is kept). Columns like <span class="mono">a.pulstya</span>, table.column like <span class="mono">pulstyaTemp.Col</span>, parameters like <span class="mono">@@pulstya</span>, text in quotes like <span class="mono">'https://pulstya.com'</span> and comments are left as they are.</li>    </ol>
 </div>
 
 <form method="post" asp-antiforgery="true" action="/tools/database-names/check" class="card card-pad stack" style="margin-top:16px" autocomplete="off">
@@ -52,7 +50,8 @@
     <div class="row" style="gap:8px">
         <button type="submit" class="btn">Check</button>
         <button type="submit" class="btn ghost" formaction="/tools/database-names/apply"
-                onclick="return confirm('Apply: rewrite the database names inside the procedures, views, functions and triggers of these databases?');">Apply</button>
+                data-confirm-title="Apply database name changes?" data-confirm-ok="Apply changes" data-danger
+                data-confirm="The database names inside the stored procedures, views, functions and triggers of these databases will be rewritten. Run Check first and review the list before applying.">Apply</button>
     </div>
 </form>
 
@@ -118,7 +117,7 @@
                     }
                     @if (d.LeftInText.Count > 0)
                     {
-                        <div class="muted">The old name is also written inside quotes or comments here - NOT changed, please check by eye (e.g. a website address or a dynamic SQL text): <span class="mono">@string.Join(", ", d.LeftInText)</span></div>
+                        <div class="muted">The old name also appears inside quoted text or comments here. These were not changed; please review them manually (for example a website address or dynamic SQL): <span class="mono">@string.Join(", ", d.LeftInText)</span></div>
                     }
                     @if (d.Failures.Count > 0)
                     {
@@ -127,7 +126,7 @@
                     }
                     @if (d.Skipped.Count > 0)
                     {
-                        <div class="muted">Mention the old name only as a column, table, parameter, text or comment (left unchanged): <span class="mono">@string.Join(", ", d.Skipped)</span></div>
+                        <div class="muted">These objects mention the old name only as a column, table, parameter, text or comment (left unchanged): <span class="mono">@string.Join(", ", d.Skipped)</span></div>
                     }
                     @if (d.Encrypted > 0)
                     {

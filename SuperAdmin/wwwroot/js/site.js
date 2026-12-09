@@ -1,6 +1,140 @@
 ﻿// Super Admin - small page helpers (no framework).
 (function () {
     var root = document.documentElement;
+    var sa = window.sa = window.sa || {};
+
+    // ---- Toasts -----------------------------------------------------------
+    // sa.toast('Saved.')  /  sa.toast('Could not save.', 'error')
+    var toastBox = function () {
+        var box = document.querySelector('.toasts');
+        if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
+        return box;
+    };
+    var autoHide = function (t) {
+        setTimeout(function () { t.classList.add('gone'); setTimeout(function () { t.remove(); }, 450); }, 5000);
+    };
+    sa.toast = function (text, kind) {
+        var err = kind === 'error';
+        var t = document.createElement('div');
+        t.className = 'flash toast ' + (err ? 'error' : 'ok');
+        t.setAttribute('role', err ? 'alert' : 'status');
+        t.textContent = (err ? '⚠ ' : '✓ ') + text;
+        if (err) {
+            var x = document.createElement('button');
+            x.type = 'button'; x.className = 'toast-x'; x.setAttribute('data-toast-close', ''); x.setAttribute('aria-label', 'Close'); x.textContent = '×';
+            t.appendChild(x);
+        } else autoHide(t);
+        toastBox().appendChild(t);
+        return t;
+    };
+
+    // ---- Confirmation dialog (replaces the browser's confirm box) ----------
+    // sa.confirm({ title, text, ok, cancel, danger }) -> Promise<boolean>
+    sa.confirm = function (o) {
+        o = typeof o === 'string' ? { text: o } : (o || {});
+        return new Promise(function (resolve) {
+            var back = document.createElement('div');
+            back.className = 'dlg-back';
+            back.innerHTML =
+                '<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-x">' +
+                '<div class="dlg-icon' + (o.danger ? ' danger' : '') + '" aria-hidden="true">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></div>' +
+                '<div class="dlg-body"><h2 id="dlg-t"></h2><p id="dlg-x"></p></div>' +
+                '<div class="dlg-actions"><button type="button" class="btn ghost" data-no></button><button type="button" class="btn" data-yes></button></div>' +
+                '</div>';
+            back.querySelector('#dlg-t').textContent = o.title || 'Please confirm';
+            back.querySelector('#dlg-x').textContent = o.text || '';
+            var yes = back.querySelector('[data-yes]'), no = back.querySelector('[data-no]');
+            yes.textContent = o.ok || 'Continue';
+            no.textContent = o.cancel || 'Cancel';
+            if (o.danger) yes.classList.add('danger');
+            var before = document.activeElement;
+            var done = function (v) {
+                document.removeEventListener('keydown', key, true);
+                back.classList.add('gone');
+                setTimeout(function () { back.remove(); }, 150);
+                if (before && before.focus) try { before.focus({ preventScroll: true }); } catch (e) { }
+                resolve(v);
+            };
+            var key = function (e) {
+                if (e.key === 'Escape') { e.preventDefault(); done(false); }
+                else if (e.key === 'Tab') {   // keep focus inside the dialog
+                    e.preventDefault();
+                    (document.activeElement === yes ? no : yes).focus();
+                }
+            };
+            yes.addEventListener('click', function () { done(true); });
+            no.addEventListener('click', function () { done(false); });
+            back.addEventListener('mousedown', function (e) { if (e.target === back) done(false); });
+            document.addEventListener('keydown', key, true);
+            document.body.appendChild(back);
+            (o.danger ? no : yes).focus();
+        });
+    };
+
+    // ---- Questions asked before a form is sent ----------------------------
+    // data-confirm="text" on a form or its submit button (+ optional data-confirm-title,
+    // data-confirm-ok, data-danger); data-confirm-btn = a Reset button; data-advanced="1"
+    // = an advanced panel setting; and unsaved edits on other rows of the same page.
+    var dirtyOthers = function (f) {
+        return Array.prototype.filter.call(document.querySelectorAll('form.dirty'), function (o) {
+            return o !== f && (o.getAttribute('method') || '').toLowerCase() === 'post';
+        });
+    };
+    var questionsFor = function (f, btn) {
+        var q = [];
+        var src = btn && btn.hasAttribute('data-confirm') ? btn : (f.hasAttribute('data-confirm') ? f : null);
+        if (src) q.push({
+            title: src.getAttribute('data-confirm-title') || 'Please confirm',
+            text: src.getAttribute('data-confirm'),
+            ok: src.getAttribute('data-confirm-ok') || 'Continue',
+            danger: src.hasAttribute('data-danger')
+        });
+        if (btn && btn.hasAttribute('data-confirm-btn')) q.push({
+            title: 'Reset to default?',
+            text: 'This value will be removed for this company and the panel will go back to its default behaviour.',
+            ok: 'Reset', danger: true
+        });
+        if (f.getAttribute('data-advanced') === '1') {
+            var v = f.querySelector('input[name=value]:checked') || f.querySelector('input[name=value]');
+            if (v && v.value) q.push({
+                title: 'Change an advanced setting?',
+                text: 'This setting changes which query, save routine or layout the page uses. If this company\'s data differs, the page may stop working. We recommend testing it on a test company first.',
+                ok: 'Apply setting'
+            });
+        }
+        if ((f.getAttribute('method') || '').toLowerCase() === 'post') {
+            var others = dirtyOthers(f);
+            if (others.length) q.push({
+                title: 'Discard other unsaved changes?',
+                text: others.length + (others.length === 1 ? ' other row has' : ' other rows have') + ' unsaved changes. They will be lost if only this row is saved.',
+                ok: 'Save this row only', danger: true,
+                onCancel: function () { others[0].scrollIntoView({ block: 'center' }); }
+            });
+        }
+        return q;
+    };
+    // Capture phase, so it runs before every other submit handler on the page.
+    document.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (f._saConfirmed) { f._saConfirmed = false; return; }
+        var btn = e.submitter && e.submitter.form === f ? e.submitter : null;
+        var q = questionsFor(f, btn);
+        if (!q.length) return;
+        e.preventDefault();
+        (function ask(i) {
+            if (i >= q.length) {
+                f._saConfirmed = true;
+                if (f.requestSubmit) f.requestSubmit(btn || undefined); else f.submit();
+                return;
+            }
+            sa.confirm(q[i]).then(function (yes) {
+                if (yes) return ask(i + 1);
+                if (q[i].onCancel) q[i].onCancel();
+                f.dispatchEvent(new CustomEvent('sa:cancel', { bubbles: true }));
+            });
+        })(0);
+    }, true);
 
     // Light / dark switch. Remembered per browser; storage may be blocked.
     document.addEventListener('click', function (e) {
@@ -46,7 +180,7 @@
         var val = function (name) {
             var el = brandForm.querySelector('[name="' + name + '"]');
             var v = (el.value || '').trim();
-            return v || (el.getAttribute('placeholder') === 'as today' ? '' : el.getAttribute('placeholder') || '');
+            return v || (el.getAttribute('placeholder') === 'Default' ? '' : el.getAttribute('placeholder') || '');
         };
         var update = function () {
             var p = val('primary'), s = val('secondary');
@@ -73,29 +207,30 @@
         if (logoImg.getAttribute('src') && logoImg.complete && logoImg.naturalWidth === 0) showMark();
         var clear = brandForm.querySelector('[data-clear-brand]');
         if (clear) clear.addEventListener('click', function () {
-            if (!window.confirm('Clear all branding for this company? The panels go back to the default look.')) return;
-            brandForm.querySelectorAll('input[name]').forEach(function (i) { if (i.type !== 'hidden') i.value = ''; });
-            brandForm.classList.remove('dirty');   // .submit() skips the submit event - no "unsaved" warning for this
-            brandForm.submit();
+            sa.confirm({
+                title: 'Clear branding?',
+                text: 'All branding values for this company will be removed and the panels will return to their default look.',
+                ok: 'Clear branding', danger: true
+            }).then(function (yes) {
+                if (!yes) return;
+                brandForm.querySelectorAll('input[name]').forEach(function (i) { if (i.type !== 'hidden') i.value = ''; });
+                brandForm.classList.remove('dirty');   // .submit() skips the submit event - no "unsaved" warning for this
+                brandForm.submit();
+            });
         });
     }
 
-    // Advanced panel settings: confirm before changing away from "As today".
-    document.addEventListener('submit', function (e) {
-        var f = e.target;
-        if (f.getAttribute('data-advanced') !== '1') return;
-        var v = f.querySelector('input[name=value]:checked') || f.querySelector('input[name=value]');
-        if (v && v.value && !window.confirm('This setting changes which query / save / layout the page uses. If this company\'s data is different, the page can stop working. Test it on a test company first. Continue?'))
-            e.preventDefault();
+    // "More" on a form-field row opens / closes its extra options.
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-more]');
+        if (!b) return;
+        var g = b.closest('form').querySelector('.more-grid');
+        if (!g) return;
+        g.hidden = !g.hidden;
+        b.setAttribute('aria-expanded', g.hidden ? 'false' : 'true');
+        b.classList.toggle('on', !g.hidden);
+        if (!g.hidden) { var i = g.querySelector('input'); if (i) i.focus(); }
     });
-
-    // Ask before a Reset (buttons marked data-confirm-btn).
-    document.addEventListener('submit', function (e) {
-        if (e.submitter && e.submitter.hasAttribute('data-confirm-btn') &&
-            !window.confirm('Reset this to how the panel works today?')) e.preventDefault();
-    });
-
-    // ---- easier to use ----------------------------------------------------
 
     var store = {
         get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
@@ -114,9 +249,7 @@
     }
 
     // Toasts: "saved" goes away by itself, errors stay until closed.
-    document.querySelectorAll('[data-toast-auto]').forEach(function (t) {
-        setTimeout(function () { t.classList.add('gone'); setTimeout(function () { t.remove(); }, 450); }, 5000);
-    });
+    document.querySelectorAll('[data-toast-auto]').forEach(autoHide);
     document.addEventListener('click', function (e) {
         var x = e.target.closest('[data-toast-close]');
         if (x) x.closest('.toast').remove();
@@ -149,7 +282,7 @@
         if (actions && (f.classList.contains('setting') || f.classList.contains('menu-row'))) {
             var note = document.createElement('span');
             note.className = 'dirty-note';
-            note.textContent = 'Not saved yet →';
+            note.textContent = 'Unsaved changes';
             actions.insertBefore(note, actions.firstChild);
         }
         var mark = function (e) { if (e.target.name && e.target.type !== 'hidden') f.classList.add('dirty'); };
@@ -159,12 +292,6 @@
     document.addEventListener('submit', function (e) {
         var f = e.target;
         if (e.defaultPrevented || (f.getAttribute('method') || '').toLowerCase() !== 'post') return;
-        var others = postForms().filter(function (o) { return o !== f && o.classList.contains('dirty'); });
-        if (others.length && !window.confirm('You also changed ' + others.length + ' other row(s) that are not saved yet. Those changes will be lost.\n\nSave only this row?')) {
-            e.preventDefault();
-            others[0].scrollIntoView({ block: 'center' });
-            return;
-        }
         submitting = true;
         // Come back to this same row after the page reloads.
         store.set('sa.lastSave', JSON.stringify({ path: location.pathname, y: window.scrollY, sig: signature(f), at: Date.now() }));
@@ -203,14 +330,16 @@
         var bar = document.createElement('div');
         bar.className = 'findbar';
         bar.innerHTML =
-            '<input type="search" class="input" placeholder="Find on this page - type any word" aria-label="Find on this page" />' +
-            (anySet ? '<label><input type="checkbox" data-only-set /> Only what is changed for this company</label>' : '') +
+            '<input type="search" class="input" placeholder="Search this page" aria-label="Search this page" />' +
+            (anySet ? '<label><input type="checkbox" data-only-set /> Show only values changed for this company</label>' : '') +
             '<span class="faint small" data-find-count></span>';
-        list.parentNode.insertBefore(bar, list);
+        // Above the column captions when the list has them.
+        var prev = list.previousElementSibling;
+        list.parentNode.insertBefore(bar, prev && prev.classList.contains('field-head') ? prev : list);
         var empty = document.createElement('p');
         empty.className = 'find-empty';
         empty.hidden = true;
-        empty.textContent = 'Nothing matches. Try another word, or clear the box.';
+        empty.textContent = 'No results. Try a different word or clear the search.';
         list.parentNode.insertBefore(empty, list.nextSibling);
 
         var box = bar.querySelector('input[type=search]'), onlySet = bar.querySelector('[data-only-set]'), count = bar.querySelector('[data-find-count]');

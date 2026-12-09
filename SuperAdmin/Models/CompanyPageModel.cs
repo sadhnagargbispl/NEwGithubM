@@ -37,6 +37,15 @@ public sealed class CompanyPageModel
     public WebsiteStore.Page? Websites { get; set; }
     public (string? Value, bool On) ServerAddress { get; set; }   // All companies only
 
+    // Company master tab (M_CompanyMasterNew) + state / city lists
+    public MasterStore.Master? Master { get; set; }
+    public IReadOnlyList<(int Code, string Name)> States { get; set; } = [];
+    public IReadOnlyList<(int Code, string Name, int State)> Cities { get; set; } = [];
+
+    // Connections tab (M_ConnectionMaster)
+    public IReadOnlyList<MasterStore.Connection> Connections { get; set; } = [];
+    public IReadOnlyList<(int Id, string Name)> ConnectionTypes { get; set; } = [];
+
     // Menus tab
     public MenuStore.Panel? MenuPanel { get; set; }
     public IReadOnlyList<MenuStore.MenuRow> Menu { get; set; } = [];

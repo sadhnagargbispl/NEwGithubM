@@ -150,7 +150,7 @@ public sealed class ConfigStore
             if (MaxLength is not null) p.Add($"Max {MaxLength}");
             if (Pattern is not null) p.Add($"Pattern: {Pattern}");
             if (SortOrder is not null) p.Add($"Order {SortOrder}");
-            return p.Count == 0 ? "as today" : string.Join(" · ", p);
+            return p.Count == 0 ? "default" : string.Join(" · ", p);
         }
     }
 
@@ -254,7 +254,7 @@ public sealed class ConfigStore
             if (LoginTagline is not null) p.Add($"Login line: {LoginTagline}");
             if (FooterText is not null) p.Add($"Footer: {FooterText}");
             if (CopyrightText is not null) p.Add($"Copyright: {CopyrightText}");
-            return p.Count == 0 ? "as today" : string.Join(" · ", p);
+            return p.Count == 0 ? "default" : string.Join(" · ", p);
         }
     }
 

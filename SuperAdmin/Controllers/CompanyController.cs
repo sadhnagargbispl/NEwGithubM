@@ -12,7 +12,7 @@ namespace SuperAdmin.Controllers;
 [Route("company/{id:int}")]
 public sealed class CompanyController : Controller
 {
-    private static readonly string[] Tabs = ["details", "websites", "words", "units", "rules", "forms", "branding", "menus", "dashboard", "panel", "changes"];
+    private static readonly string[] Tabs = ["master", "connections", "details", "websites", "words", "units", "rules", "forms", "branding", "menus", "dashboard", "panel", "changes"];
 
     private readonly CompanyStore _companies;
     private readonly ConfigStore _config;
@@ -20,8 +20,11 @@ public sealed class CompanyController : Controller
     private readonly SettingsCatalog _catalog;
     private readonly CompanyDetailsStore _details;
     private readonly WebsiteStore _websites;
+    private readonly MasterStore _masters;
+    private readonly NewCompanyStore _newCompany;
 
-    public CompanyController(CompanyStore companies, ConfigStore config, MenuStore menus, SettingsCatalog catalog, CompanyDetailsStore details, WebsiteStore websites)
+    public CompanyController(CompanyStore companies, ConfigStore config, MenuStore menus, SettingsCatalog catalog, CompanyDetailsStore details,
+                             WebsiteStore websites, MasterStore masters, NewCompanyStore newCompany)
     {
         _companies = companies;
         _config = config;
@@ -29,6 +32,8 @@ public sealed class CompanyController : Controller
         _catalog = catalog;
         _details = details;
         _websites = websites;
+        _masters = masters;
+        _newCompany = newCompany;
     }
 
     private string Actor => $"{User.Identity?.Name} (Super Admin)";
@@ -50,6 +55,16 @@ public sealed class CompanyController : Controller
         var vm = new CompanyPageModel { Company = company, Tab = tab };
         switch (tab)
         {
+            case "master" when id != 0:
+                vm.Master = TempData["MasterTyped"] is string mt
+                    ? System.Text.Json.JsonSerializer.Deserialize<MasterStore.Master>(mt)
+                    : await _masters.GetMasterAsync(id, ct);
+                (vm.States, vm.Cities) = await _newCompany.PlacesAsync(ct);
+                break;
+            case "connections" when id != 0:
+                vm.Connections = await _masters.ConnectionsAsync(id, ct);
+                vm.ConnectionTypes = await _masters.ConnectionTypesAsync(ct);
+                break;
             case "details":
                 if (id != 0) vm.Details = await _details.GetAsync(id, ct);   // each company has its own row
                 if (TempData["DetailsTyped"] is string typedJson)
@@ -89,8 +104,8 @@ public sealed class CompanyController : Controller
                 vm.SettingsPage = page;
                 vm.SettingsQuery = q;
                 vm.SettingsCountByPanel = SettingsCatalog.PanelNames.ToDictionary(p => p.Key, p => all.Count(s => s.Panel == p.Key));
+                // All of the panel's settings are sent; the page list on the left shows one page at a time (no reload).
                 IEnumerable<SettingsCatalog.Setting> shown = inPanel;
-                if (!string.IsNullOrWhiteSpace(page)) shown = shown.Where(s => string.Equals(s.Page, page, StringComparison.OrdinalIgnoreCase));
                 if (!string.IsNullOrWhiteSpace(q))
                     shown = shown.Where(s => s.Label.Contains(q, StringComparison.OrdinalIgnoreCase)
                                           || s.Key.Contains(q, StringComparison.OrdinalIgnoreCase)
@@ -103,6 +118,33 @@ public sealed class CompanyController : Controller
             case "changes": vm.Changes = await _config.ChangesAsync(id, 200, ct); break;
         }
         return View(vm);
+    }
+
+    // ---- company master (M_CompanyMasterNew) + connections (M_ConnectionMaster) --
+
+    [HttpPost("master/save"), Authorize(Policy = Policies.CanEdit)]
+    public async Task<IActionResult> SaveMaster(int id, MasterStore.Master form, CancellationToken ct)
+    {
+        if (id == 0 || await _companies.GetAsync(id, ct) is null) return BadRequest();
+        form.Id = id;
+        var (errors, changed) = await _masters.SaveMasterAsync(form, Actor, ct);
+        if (errors.Count > 0)
+        {
+            TempData["MasterTyped"] = System.Text.Json.JsonSerializer.Serialize(form);
+            return Back(id, "master", "Could not save. " + string.Join(" ", errors), error: true);
+        }
+        return Back(id, "master", changed.Count == 0 ? "No changes to save." : $"Saved: {string.Join(", ", changed)}. Panels will use the new values on their next page load.");
+    }
+
+    // Connections carry database passwords: owners only.
+    [HttpPost("connections/save"), Authorize(Policy = Policies.Owner)]
+    public async Task<IActionResult> SaveConnection(int id, int connId, int typeId, string? dataSource, string? database, string? user, string? password, CancellationToken ct)
+    {
+        if (id == 0 || await _companies.GetAsync(id, ct) is null) return BadRequest();
+        var error = await _masters.SaveConnectionAsync(id, connId, typeId, dataSource, database, user, password, Actor, ct);
+        return error is null
+            ? Back(id, "connections", connId == 0 ? $"Connection added. Database “{database?.Trim()}” connected successfully." : $"Connection updated. Database “{database?.Trim()}” connected successfully.")
+            : Back(id, "connections", error, error: true);
     }
 
     // ---- company details (M_CompanyMaster in the company's database) -------
@@ -152,7 +194,7 @@ public sealed class CompanyController : Controller
         }
         if (errors.Count > 0)
         {
-            TempData["FlashError"] = "Not saved: " + string.Join(" ", errors);
+            TempData["FlashError"] = "Could not save. " + string.Join(" ", errors);
             TempData["DetailsTyped"] = System.Text.Json.JsonSerializer.Serialize(typed);
             return RedirectToAction(nameof(Index), new { id, tab = "details" });
         }
@@ -160,14 +202,14 @@ public sealed class CompanyController : Controller
         try
         {
             var changes = await _details.SaveAsync(id, rowId, typed, Actor, ct);
-            if (changes.Count == 0) return Back(id, "details", "Nothing changed.");
+            if (changes.Count == 0) return Back(id, "details", "No changes to save.");
             var names = changes.Select(ch => CompanyDetailsStore.Fields.First(f => f.Column == ch.Column).Label);
-            return Back(id, "details", $"Saved in {company.Name}'s database: {string.Join(", ", names)}. The panels show it on their next page.");
+            return Back(id, "details", $"Saved to {company.Name}'s database: {string.Join(", ", names)}. Panels will show the change on their next page load.");
         }
         catch (Exception ex)
         {
             TempData["DetailsTyped"] = System.Text.Json.JsonSerializer.Serialize(typed);
-            return Back(id, "details", "Not saved: " + ex.Message, error: true);
+            return Back(id, "details", "Could not save. " + ex.Message, error: true);
         }
     }
 
@@ -179,7 +221,7 @@ public sealed class CompanyController : Controller
         var word = Catalog.Words.FirstOrDefault(w => w.Key == key);
         text = text?.Trim();
         if (word is null) return BadRequest();
-        if (string.IsNullOrEmpty(text) || text.Length > 500) return Back(id, "words", "Give the word some text (up to 500 characters).", error: true);
+        if (string.IsNullOrEmpty(text) || text.Length > 500) return Back(id, "words", "Enter the text for this term (up to 500 characters).", error: true);
         await _config.SetLabelAsync(id, key, text, Actor, ct);
         return Back(id, "words", $"Saved: {word.Today} → {text}");
     }
@@ -189,7 +231,7 @@ public sealed class CompanyController : Controller
     {
         if (Catalog.Words.All(w => w.Key != key)) return BadRequest();
         await _config.ResetLabelAsync(id, key, Actor, ct);
-        return Back(id, "words", "Reset - the panels show their own word again.");
+        return Back(id, "words", "Reset to default. Panels will show their original term.");
     }
 
     // ---- value units -------------------------------------------------------
@@ -199,7 +241,7 @@ public sealed class CompanyController : Controller
     {
         if (Catalog.Units.All(u => u.Code != code)) return BadRequest();
         name = name?.Trim();
-        if (string.IsNullOrEmpty(name) || name.Length > 60) return Back(id, "units", "Give the unit a name (up to 60 characters).", error: true);
+        if (string.IsNullOrEmpty(name) || name.Length > 60) return Back(id, "units", "Enter a name for this unit (up to 60 characters).", error: true);
         await _config.SetUnitAsync(id, code, name, enabled, Math.Clamp(sort, 0, 999), Actor, ct);
         return Back(id, "units", $"Saved: {code} → {name}");
     }
@@ -209,7 +251,7 @@ public sealed class CompanyController : Controller
     {
         if (Catalog.Units.All(u => u.Code != code)) return BadRequest();
         await _config.ResetUnitAsync(id, code, Actor, ct);
-        return Back(id, "units", $"Reset - {code} is shown as today.");
+        return Back(id, "units", $"{code} has been reset to its default.");
     }
 
     // ---- rules -------------------------------------------------------------
@@ -229,7 +271,7 @@ public sealed class CompanyController : Controller
             case Catalog.RuleKind.Number:
                 value = value?.Trim();
                 if (!decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) || n < 0)
-                    return Back(id, "rules", "Enter a number (0 or more).", error: true);
+                    return Back(id, "rules", "Enter a number of 0 or more.", error: true);
                 await _config.SetRuleAsync(id, key, n.ToString(System.Globalization.CultureInfo.InvariantCulture), true, Actor, ct);
                 return Back(id, "rules", $"Saved: {rule.Label} → {n}");
             default:
@@ -245,7 +287,7 @@ public sealed class CompanyController : Controller
     {
         if (Catalog.Rules.All(r => r.Key != key)) return BadRequest();
         await _config.ResetRuleAsync(id, key, Actor, ct);
-        return Back(id, "rules", "Reset - the panels follow today's rule again.");
+        return Back(id, "rules", "Reset to default. Panels will follow their original rule.");
     }
 
     // ---- form fields -------------------------------------------------------
@@ -323,7 +365,7 @@ public sealed class CompanyController : Controller
             SortOrder = order,
         };
         await _config.SetFormFieldAsync(id, form.Key, rule, Actor, ct);
-        return Back(id, "forms", rule.IsEmpty ? $"“{field.Today}” is back to how it is today." : $"Saved: {field.Today} → {rule.Describe()}", form: form.Key);
+        return Back(id, "forms", rule.IsEmpty ? $"“{field.Today}” has been reset to its default." : $"Saved: {field.Today} → {rule.Describe()}", form: form.Key);
     }
 
     [HttpPost("forms/reset"), Authorize(Policy = Policies.CanEdit)]
@@ -333,7 +375,7 @@ public sealed class CompanyController : Controller
         var fld = f?.Fields.FirstOrDefault(x => x.Key == field);
         if (f is null || fld is null) return BadRequest();
         await _config.ResetFormFieldAsync(id, f.Key, fld.Key, Actor, ct);
-        return Back(id, "forms", $"Reset - “{fld.Today}” is back to how it is today.", form: f.Key);
+        return Back(id, "forms", $"“{fld.Today}” has been reset to its default.", form: f.Key);
     }
 
     // ---- branding ----------------------------------------------------------
@@ -414,7 +456,7 @@ public sealed class CompanyController : Controller
         }
 
         await _config.SetBrandingAsync(id, b, Actor, ct);
-        return Back(id, "branding", b.IsEmpty ? "Branding reset - the panels look as they do today." : "Branding saved.");
+        return Back(id, "branding", b.IsEmpty ? "Branding reset. Panels will use their default look." : "Branding saved.");
     }
 
     // ---- member dashboard --------------------------------------------------
@@ -427,7 +469,7 @@ public sealed class CompanyController : Controller
         title = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
 
         string? error =
-            show is not (null or "" or "show" or "hide") ? "Choose As today, Show or Hide." :
+            show is not (null or "" or "show" or "hide") ? "Choose Default, Show or Hide." :
             show == "show" && !b.CanShow ? $"“{b.Today}” can only be hidden - its data is loaded only for some companies." :
             !string.IsNullOrEmpty(width) && (!b.CanResize || Catalog.DashWidths.All(w => w.Value != width)) ? "Choose a width from the list." :
             title is not null && (!b.HasTitle || title.Length > 100) ? "Title: up to 100 characters." :
@@ -452,7 +494,7 @@ public sealed class CompanyController : Controller
         if (!string.IsNullOrEmpty(show)) parts.Add(show == "show" ? "Shown" : "Hidden");
         if (!string.IsNullOrEmpty(width)) parts.Add(Catalog.DashWidths.First(w => w.Value == width).Label);
         if (title is not null) parts.Add($"Title: {title}");
-        return Back(id, "dashboard", parts.Count == 0 ? $"“{b.Today}” is back to how it is today." : $"Saved: {b.Today} → {string.Join(" · ", parts)}");
+        return Back(id, "dashboard", parts.Count == 0 ? $"“{b.Today}” has been reset to its default." : $"Saved: {b.Today} → {string.Join(" · ", parts)}");
     }
 
     // ---- panel settings (replacing the panels' CompID conditions) ----------
@@ -473,24 +515,24 @@ public sealed class CompanyController : Controller
         switch (s.Kind)
         {
             case "switch":
-                if (value is null) { await _config.ResetRuleAsync(id, key, Actor, ct); return Done($"“{s.Label}” is back to how it is today."); }
-                if (value is not ("on" or "off")) return Done("Choose As today, On or Off.", true);
+                if (value is null) { await _config.ResetRuleAsync(id, key, Actor, ct); return Done($"“{s.Label}” has been reset to its default."); }
+                if (value is not ("on" or "off")) return Done("Choose Default, On or Off.", true);
                 await _config.SetRuleAsync(id, key, value == "on" ? "1" : "0", value == "on", Actor, ct);
                 return Done($"Saved: {s.Label} → {(value == "on" ? "On" : "Off")}");
             case "number":
-                if (value is null) { await _config.ResetRuleAsync(id, key, Actor, ct); return Done($"“{s.Label}” is back to how it is today."); }
+                if (value is null) { await _config.ResetRuleAsync(id, key, Actor, ct); return Done($"“{s.Label}” has been reset to its default."); }
                 if (!decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n))
                     return Done("Enter a number.", true);
                 await _config.SetRuleAsync(id, key, n.ToString(System.Globalization.CultureInfo.InvariantCulture), true, Actor, ct);
                 return Done($"Saved: {s.Label} → {n}");
             case "text":
-                if (value is null) { await _config.ResetRuleAsync(id, key, Actor, ct); return Done($"“{s.Label}” is back to how it is today."); }
-                if (value.Length > 1000) return Done("Up to 1000 characters.", true);
+                if (value is null) { await _config.ResetRuleAsync(id, key, Actor, ct); return Done($"“{s.Label}” has been reset to its default."); }
+                if (value.Length > 1000) return Done("The value can be at most 1000 characters.", true);
                 await _config.SetRuleAsync(id, key, value, true, Actor, ct);
                 return Done($"Saved: {s.Label}");
             default: // label
-                if (value is null) { await _config.ResetLabelAsync(id, key, Actor, ct); return Done($"“{s.Label}” is back to how it is today."); }
-                if (value.Length > 500) return Done("Up to 500 characters.", true);
+                if (value is null) { await _config.ResetLabelAsync(id, key, Actor, ct); return Done($"“{s.Label}” has been reset to its default."); }
+                if (value.Length > 500) return Done("The value can be at most 500 characters.", true);
                 await _config.SetLabelAsync(id, key, value, Actor, ct);
                 return Done($"Saved: {s.Label} → {value}");
         }
@@ -522,7 +564,7 @@ public sealed class CompanyController : Controller
         if (error is not null) return BackMenu(id, p, error, error: true);
 
         var ok = await _menus.UpdateAsync(p, id, aid, name!, order!, link, shown, User.Identity?.Name ?? "?", ct);
-        return ok ? BackMenu(id, p, $"Saved: {name} ({(shown ? "shown" : "hidden")})") : BackMenu(id, p, "That menu row was not found for this company.", error: true);
+        return ok ? BackMenu(id, p, $"Saved: {name} ({(shown ? "shown" : "hidden")})", open: aid) : BackMenu(id, p, "This menu item was not found for this company.", error: true);
     }
 
     [HttpPost("menus/add"), Authorize(Policy = Policies.CanEdit)]
@@ -531,7 +573,7 @@ public sealed class CompanyController : Controller
         var p = MenuStore.Find(panel);
         if (p is null || id == 0) return BadRequest();
         var ok = await _menus.AddFromMasterAsync(p, id, menuId, User.Identity?.Name ?? "?", ct);
-        return ok ? BackMenu(id, p, "Menu added and shown.") : BackMenu(id, p, "That menu is already there, or not in the master list.", error: true);
+        return ok ? BackMenu(id, p, "Menu item added and shown in the panel.", added: menuId) : BackMenu(id, p, "This menu item already exists for this company, or is not in the master menu list.", error: true);
     }
 
     // ---- websites per panel (Cfg_CompanyHost) --------------------------------
@@ -540,9 +582,9 @@ public sealed class CompanyController : Controller
     public async Task<IActionResult> AddWebsite(int id, string? panel, string? host, CancellationToken ct)
     {
         if (id == 0 || await _companies.GetAsync(id, ct) is null) return BadRequest();
-        if (!WebsiteStore.Panels.Any(p => p.Key == panel)) return Back(id, "websites", "Choose which panel opens on this address.", error: true);
+        if (!WebsiteStore.Panels.Any(p => p.Key == panel)) return Back(id, "websites", "Select the panel that opens on this address.", error: true);
         var clean = WebsiteStore.Clean(host);
-        if (clean is null) return Back(id, "websites", "Type a website name like aventureuser.bisplindia.in (no spaces).", error: true);
+        if (clean is null) return Back(id, "websites", "Enter a valid website address without spaces, e.g. aventureuser.bisplindia.in.", error: true);
         var error = await _websites.AddAsync(id, panel!, clean, User.Identity?.Name ?? "?", ct);
         return error is null ? Back(id, "websites", $"Added: {clean}") : Back(id, "websites", error, error: true);
     }
@@ -556,10 +598,10 @@ public sealed class CompanyController : Controller
         if (string.IsNullOrEmpty(server))
         {
             await _config.ResetRuleAsync(0, WebsiteStore.ServerKey, Actor, ct);
-            return Back(0, "websites", "Cleared - connection strings are used exactly as stored in M_ConnectionMaster.");
+            return Back(0, "websites", "Server address cleared. Connection strings are used exactly as stored.");
         }
         if (!WebsiteStore.IsServerAddress(server))
-            return Back(0, "websites", "Type the server address, then a comma and the port (e.g. SERVER,1433).", error: true);
+            return Back(0, "websites", "Enter the server address followed by a comma and the port, e.g. SERVER,1433.", error: true);
         await _config.SetRuleAsync(0, WebsiteStore.ServerKey, server, true, Actor, ct);
         return Back(0, "websites", $"Saved: SQL server address → {server}");
     }
@@ -569,7 +611,7 @@ public sealed class CompanyController : Controller
     {
         if (id == 0) return BadRequest();
         var ok = await _websites.SetActiveAsync(id, hostId, active, User.Identity?.Name ?? "?", ct);
-        return ok ? Back(id, "websites", active ? "Address switched on." : "Address switched off.") : Back(id, "websites", "That address was not found for this company.", error: true);
+        return ok ? Back(id, "websites", active ? "Address enabled." : "Address disabled.") : Back(id, "websites", "That address was not found for this company.", error: true);
     }
 
     [HttpPost("websites/remove"), Authorize(Policy = Policies.CanEdit)]
@@ -580,10 +622,11 @@ public sealed class CompanyController : Controller
         return ok ? Back(id, "websites", "Address removed.") : Back(id, "websites", "That address was not found for this company.", error: true);
     }
 
-    private IActionResult BackMenu(int id, MenuStore.Panel p, string message, bool error = false)
+    // open = the row just saved (its group opens), added = the master menu just added (the add list stays open)
+    private IActionResult BackMenu(int id, MenuStore.Panel p, string message, bool error = false, long? open = null, long? added = null)
     {
         TempData[error ? "FlashError" : "Flash"] = message;
-        return RedirectToAction(nameof(Index), new { id, tab = "menus", panel = p.Key });
+        return RedirectToAction(nameof(Index), new { id, tab = "menus", panel = p.Key, open, added });
     }
 
     private IActionResult Back(int id, string tab, string message, bool error = false, string? form = null)

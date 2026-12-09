@@ -35,8 +35,12 @@
             </div>
             <nav aria-label="Main">
                 <a class="nav-link @(Active("/", true) ? "active" : "")" href="/">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></svg>
+                    Dashboard
+                </a>
+                <a class="nav-link @(Active("/companies", true) ? "active" : "")" href="/companies">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /><path d="M10 6h4M10 10h4M10 14h4M10 18h4" /></svg>
-                    All companies list
+                    Companies
                 </a>
                 @if (User.IsInRole(SuperAdmin.Data.Roles.Owner))
                 {
@@ -56,13 +60,13 @@
                     <select id="companyPick" class="input" data-company-pick data-tab="@currentTab" aria-describedby="companyPickHint">
                         @if (currentId is null)
                         {
-                            <option value="" selected>- Choose a company -</option>
+                            <option value="" selected>Select a company…</option>
                         }
                         @foreach (var co in companies)
                         {
                             <option value="@co.Id" selected="@(currentId == co.Id)">@co.Id · @co.Name</option>
                         }
-                        <option value="0" selected="@(currentId == 0)">★ All companies (default for everyone)</option>
+                        <option value="0" selected="@(currentId == 0)">★ All companies (defaults)</option>
                     </select>
                     @{
                         var currentName = currentId == 0 ? "All companies" : companies.FirstOrDefault(x => x.Id == currentId)?.Name;
@@ -72,7 +76,7 @@
                         <p class="small" style="margin:8px 2px 0; font-weight:600; line-height:1.3">@currentName</p>
                     }
                     <p id="companyPickHint" class="faint" style="font-size:11.5px; margin:4px 2px 0">
-                        @(currentId == 0 ? "⚠ Settings below change ALL companies." : currentId is null ? "Choose a company to change its settings." : "Settings below change only this company.")
+                        @(currentId == 0 ? "⚠ Changes below apply to every company." : currentId is null ? "Select a company to edit its settings." : "Changes below apply to this company only.")
                     </p>
                 </div>
 
@@ -80,7 +84,7 @@
                 <p class="nav-head">Settings</p>
                 @foreach (var s in SuperAdmin.Data.CurrentCompany.Sections)
                 {
-                    var href = currentId is null ? "/?pick=1" : $"/company/{currentId}/{s.Tab}";
+                    var href = currentId is null ? "/companies?pick=1" : $"/company/{currentId}/{s.Tab}";
                     var on = currentId is not null && path.StartsWith($"/company/{currentId}/{s.Tab}", StringComparison.OrdinalIgnoreCase)
                              || (s.Tab == "words" && currentId is not null && string.Equals(path.TrimEnd('/'), $"/company/{currentId}", StringComparison.OrdinalIgnoreCase));
                     <a class="nav-link @(on ? "active" : "") @(currentId is null ? "disabled-link" : "")" href="@href" aria-current="@(on ? "page" : null)" title="@s.Help">
@@ -107,7 +111,7 @@
                     <button type="button" class="icon-btn menu-btn" data-open-nav aria-label="Open menu" aria-controls="sidebar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
                     </button>
-                    <span class="muted small">Every panel setting, for every company</span>
+                    <span class="muted small">Central configuration for all panels</span>
                 </div>
                 <div class="topbar-right">
                     <label class="tech-toggle small muted" title="Also show the technical names (setting keys, page files, table names) - for developers">
