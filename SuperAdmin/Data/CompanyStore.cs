@@ -32,7 +32,7 @@ public sealed class CompanyStore
                  + (SELECT COUNT(*) FROM dbo.Cfg_FormField WHERE CompanyID = m.ID) AS SettingsCount
               FROM dbo.M_CompanyMasterNew m
               LEFT JOIN dbo.Cfg_Version v ON v.CompanyID = m.ID
-             ORDER BY CASE WHEN m.IsActive = 1 THEN 0 ELSE 1 END, m.Name;
+             ORDER BY m.ID DESC;
             """)).AsList();
     }
 

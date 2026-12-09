@@ -2,6 +2,7 @@
 @using SuperAdmin.Data
 @inject SettingsCatalog SettingsCat
 @inject MenuStore MenuNames
+@inject CompanyStore CompanyList
 @{
     // Panel settings: show the page's menu name ("Approve payment requests") instead of only its file.
     var pageNames = Model.Tab == "panel" ? await MenuNames.PageNamesAsync(Model.SettingsPanel) : new Dictionary<string, string>();
@@ -27,18 +28,25 @@
     static string? SafeColor(string? v) => v is not null && System.Text.RegularExpressions.Regex.IsMatch(v, "^#[0-9A-Fa-f]{6}$") ? v : null;
     static string? SafeUrl(string? v) => v is not null && Uri.TryCreate(v, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http")
                                          && v.IndexOfAny(new[] { '"', '\'', '<', '>', '(', ')', ' ' }) < 0 ? v : null;}
-@* Always say plainly WHICH company is being changed. *@
+@* Always say plainly WHICH company is being changed - and let it be changed right here, on every page. *@
+@{ var pickList = await CompanyList.ListAsync(); }
 <div class="editing-bar @(isAll ? "all" : "")" role="status">
-    <div>
+    <div class="editing-pick">
+        <label for="companyPick"><strong>Company:</strong></label>
+        <select id="companyPick" class="input" data-company-pick data-tab="@Model.Tab">
+            @foreach (var co in pickList)
+            {
+                <option value="@co.Id" selected="@(c.Id == co.Id)">@co.Id · @co.Name</option>
+            }
+            <option value="0" selected="@isAll">★ All companies (defaults)</option>
+        </select>
         @if (isAll)
         {
-            <strong>⚠ Editing: ALL COMPANIES (default)</strong>
-            <span class="small"> · applies to every company that has not set its own value</span>
+            <span class="small"><strong>⚠ ALL COMPANIES</strong> · applies to every company that has not set its own value</span>
         }
         else
         {
-            <strong>Editing: @c.Name <span style="font-weight:400">(ID @c.Id)</span></strong>
-            <span class="small"> · changes apply to this company only</span>
+            <span class="small">changes apply to this company only</span>
         }
     </div>
     <span class="chip tech">Settings version @c.Version</span>

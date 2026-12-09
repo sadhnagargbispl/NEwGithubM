@@ -111,8 +111,8 @@ code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5
 .nav-link:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
 .nav-link.active { background: var(--brand); color: var(--brand-ink); font-weight: 500; }
 .nav-link svg { width: 18px; height: 18px; flex: none; }
-.company-pick { margin: 10px 4px 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
-.company-pick .input { height: 36px; font-weight: 600; }
+.editing-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.editing-pick .input { height: 36px; width: auto; min-width: 260px; max-width: 100%; font-weight: 600; }
 .disabled-link { opacity: .5; }
 .editing-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; background: var(--brand-soft); border: 1px solid var(--line); }

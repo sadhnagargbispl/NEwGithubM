@@ -110,7 +110,7 @@ public sealed partial class NewCompanyStore
     {
         await using var c = await _db.OpenAsync(ct);
         return (await c.QueryAsync<(int, string)>(
-            "SELECT ID, ISNULL(Name, '') FROM dbo.M_CompanyMasterNew ORDER BY CASE WHEN IsActive = 1 THEN 0 ELSE 1 END, Name;")).AsList();
+            "SELECT ID, ISNULL(Name, '') FROM dbo.M_CompanyMasterNew ORDER BY ID DESC;")).AsList();
     }
 
     public async Task<int> SuggestIdAsync(CancellationToken ct = default)

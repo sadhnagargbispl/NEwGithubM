@@ -87,7 +87,8 @@ public sealed class DashboardStore
                         THEN 'conn' ELSE '' END AS NoConn,
                    CASE WHEN ISNULL(LTRIM(RTRIM(m.URL)), '') = '' THEN 'url' ELSE '' END AS NoUrl
               FROM dbo.M_CompanyMasterNew m
-             WHERE m.IsActive = 1;
+             WHERE m.IsActive = 1
+             ORDER BY m.ID DESC;
             """, new { from, prevFrom });
 
         var counts = await grid.ReadFirstAsync<(int Companies, int? Active)>();
