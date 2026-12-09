@@ -1,0 +1,265 @@
+{
+    "settings":  [
+                     {
+                         "key":  "appapi.zyvintra_app_flow",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app: use the new app reports (web-like headings, paging) for complaints, wallet, withdrawals, profile, ranks, purchases, referral income",
+                         "today":  "On for 1113",
+                         "where":  "AppApi.aspx.cs IsZyvintraApp()"
+                     },
+                     {
+                         "key":  "appapi.dailybinary_statement_link",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app daily binary list: add the Statement link (StatementWeekly) to every row",
+                         "today":  "On for 1113",
+                         "where":  "AppApi.aspx.cs daily binary"
+                     },
+                     {
+                         "key":  "appapi.directs_three_groups",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app directs: Level-wise only search, Group A/B/C for my directs, Total-only summary",
+                         "today":  "On for 1109",
+                         "where":  "AppApi.aspx.cs SearchByList / directs"
+                     },
+                     {
+                         "key":  "appapi.directs_hide_sponsor_cols",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app directs: hide Sponsor ID and Sponsor Name columns",
+                         "today":  "On for 1111, 1115",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.mydirects_hide_sponsor_name",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app my directs: hide Sponsor Name column",
+                         "today":  "On for 1112",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.groupdirects_show_position",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app group directs: show the Position column",
+                         "today":  "On for 1112",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.directs_hide_bv",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app directs: hide the BV column and BV summary row",
+                         "today":  "On for 1105",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.directs_hide_package_col",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app directs: hide the Package Name column",
+                         "today":  "On for 1113",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.groupdirects_direct_indirect_header",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app group directs summary: Direct / Indirect instead of Left / Right",
+                         "today":  "On for 1106, 1109",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.withdrawals_show_tds",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app withdrawals: show TDS and Net amount columns",
+                         "today":  "On for 1109",
+                         "where":  "AppApi.aspx.cs withdrawals"
+                     },
+                     {
+                         "key":  "appapi.withdrawals_show_remark",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "switch",
+                         "label":  "Mobile app withdrawals: show Remark column",
+                         "today":  "On for 1111, 1115",
+                         "where":  "AppApi.aspx.cs withdrawals"
+                     },
+                     {
+                         "key":  "appapi.directs_left_label",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app directs: name of the left leg",
+                         "today":  "Left (1113 Group A, 1112 ISP)",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.directs_right_label",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app directs: name of the right leg",
+                         "today":  "Right (1113 Group B, 1112 BSP)",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.mydirects_position_header",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app my directs: heading of the Position column",
+                         "today":  "Group Name (1113 Group Team)",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.mydirects_bv_header",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app my directs: heading of the BV column (empty = \"Direct \" + point name)",
+                         "today":  "1074 Direct BV, 1110 Business, 1114 Direct PV",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.groupdirects_bv_header",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app group directs: heading of the BV column (empty = point name)",
+                         "today":  "1110 Business, 1114 PV",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.mydirects_bv_row_label",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app my directs summary: name of the BV row",
+                         "today":  "\"Direct \" + point name (1074 Direct BV, 1110 Direct Business, 1114 Direct PV)",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.groupdirects_bv_row_label",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app group directs summary: name of the BV row",
+                         "today":  "point name (1070 IP, 1074 BV, 1110 Business, 1114 PV)",
+                         "where":  "AppApi.aspx.cs directs"
+                     },
+                     {
+                         "key":  "appapi.myranks_pair_unit",
+                         "panel":  "member",
+                         "page":  "AppApi.aspx",
+                         "kind":  "text",
+                         "label":  "Mobile app ranks: unit after Left / Right",
+                         "today":  "PV (1108 RP, 1107/1113 BV, 1102 SV)",
+                         "where":  "AppApi.aspx.cs MyRanksApi"
+                     },
+                     {
+                         "key":  "idactivationpostal.delivery_by_hand_or_courier",
+                         "panel":  "member",
+                         "page":  "IdactivationPostal.aspx",
+                         "kind":  "switch",
+                         "label":  "ID activation: By Hand / By Courier choice and \"Delivery Details\" heading",
+                         "today":  "On for 1111",
+                         "where":  "IdactivationPostal.aspx(.cs)"
+                     },
+                     {
+                         "key":  "processapiwithk.join_password_form",
+                         "panel":  "member",
+                         "page":  "ProcessAPIWithK.aspx",
+                         "kind":  "switch",
+                         "label":  "App joining: the second joining form branch (GitHub added for 1116)",
+                         "today":  "On for 1116",
+                         "where":  "ProcessAPIWithK.aspx.cs joining"
+                     },
+                     {
+                         "key":  "processapiwithk.referral_site_url",
+                         "panel":  "member",
+                         "page":  "ProcessAPIWithK.aspx",
+                         "kind":  "text",
+                         "label":  "App referral links: sign-up website (empty = the company website)",
+                         "today":  "1102 makeandgrowth.com, 1107 alphaaevplug.in, 1111 vevidawellness.com, 1113 zyvintra.com, 1114 expertholistic.com, 1116 herbalworld.care",
+                         "where":  "ProcessAPIWithK.aspx.cs GetReferralUrls"
+                     },
+                     {
+                         "key":  "newjoiningfreeupwithotp.mobile_email_high_limit",
+                         "panel":  "member",
+                         "page":  "NewJoiningFreeUpWithOtp.aspx",
+                         "kind":  "switch",
+                         "label":  "Joining: mobile/e-mail duplicate check with a 1,000,000 limit (in practice no block)",
+                         "today":  "On for 1111",
+                         "where":  "NewJoiningFreeUpWithOtp.aspx.cs"
+                     },
+                     {
+                         "key":  "addresskycmanual.address_proof_same_as_document_note",
+                         "panel":  "member",
+                         "page":  "AddressKYCManual.aspx",
+                         "kind":  "switch",
+                         "label":  "Address KYC (manual): show \"(Same as document)\" after the heading",
+                         "today":  "On for 1074",
+                         "where":  "AddressKYCManual.aspx"
+                     },
+                     {
+                         "key":  "addresskycmanual.company_kyc",
+                         "panel":  "member",
+                         "page":  "AddressKYCManual.aspx",
+                         "kind":  "switch",
+                         "label":  "Address KYC (manual): company-member KYC labels",
+                         "today":  "On for 1108, 1111, 1114",
+                         "where":  "AddressKYCManual.aspx.cs IsCompanyKyc"
+                     },
+                     {
+                         "key":  "addresskycmanual.skip_village_save",
+                         "panel":  "member",
+                         "page":  "AddressKYCManual.aspx",
+                         "kind":  "switch",
+                         "label":  "Address KYC (manual): do not save a new village from \"Others\"",
+                         "today":  "On for 1100-1102, 1105-1111, 1113, 1114",
+                         "where":  "AddressKYCManual.aspx.cs save"
+                     },
+                     {
+                         "key":  "welcome.app_hide_buttons",
+                         "panel":  "member",
+                         "page":  "welcome.aspx",
+                         "kind":  "switch",
+                         "label":  "Welcome letter opened from the app: hide all buttons",
+                         "today":  "On for 1113",
+                         "where":  "welcome.aspx.cs"
+                     },
+                     {
+                         "key":  "allupi.gateway_allowed",
+                         "panel":  "member",
+                         "page":  "walletrequest.aspx / IdActivationOnline.aspx",
+                         "kind":  "switch",
+                         "label":  "AllUPI online payment gateway allowed (the company DB settings row must also be active)",
+                         "today":  "On for 1111",
+                         "where":  "App_Code\\AllUpiGateway.cs"
+                     },
+                     {
+                         "key":  "idactivationonline.open",
+                         "panel":  "member",
+                         "page":  "IdActivationOnline.aspx",
+                         "kind":  "switch",
+                         "label":  "Online ID activation page open (otherwise goes to IdactivationPostal)",
+                         "today":  "On for 1111",
+                         "where":  "IdActivationOnline.aspx.cs"
+                     }
+                 ]
+}

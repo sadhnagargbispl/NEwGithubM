@@ -1,0 +1,8 @@
+{
+  "settings": [
+    { "key": "approvepaymentreqs.promo_credit40", "panel": "admin", "page": "ApprovePaymentReqs.aspx", "kind": "switch", "label": "Advanced: approving a payment request also gives the 40% promo credit to the member's fixed uplines (sp_VevidaPromoCredit40) and runs the whole approval in one transaction", "today": "On for 1111 - off for others", "where": "ApprovePaymentReqs.aspx.vb approve" },
+    { "key": "approvepaymentreqscompwise.promo_credit40", "panel": "admin", "page": "ApprovePaymentReqsCompwise.aspx", "kind": "switch", "label": "Advanced: approving a payment request (company-wise page) also gives the 40% promo credit to the member's fixed uplines (sp_VevidaPromoCredit40) and runs the whole approval in one transaction", "today": "On for 1111 - off for others", "where": "ApprovePaymentReqsCompwise.aspx.vb approve" },
+    { "key": "idverified.verify_sms", "panel": "admin", "page": "Idverified.aspx", "kind": "switch", "label": "ID verification: send the 'address verified' SMS to the member (the reject SMS always goes)", "today": "On for 1041 - off for others", "where": "Idverified.aspx.vb SendStatusSms" }
+  ],
+  "skipped": []
+}

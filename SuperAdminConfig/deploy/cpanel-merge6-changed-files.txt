@@ -1,0 +1,18 @@
+cPanel files changed on 2026-12-08 (GitHub merge 6665db7 -> e1aaf8b + go-live fixes). Upload these to the server.
+Run SuperAdminConfig\18_seed_merge5.sql and then 19_seed_merge6.sql on the master first.
+
+AddressKYCManual.aspx.cs
+AllUpiWalletReturn.aspx.cs
+AppApi.aspx.cs
+App_Code\AllUpiGateway.cs
+App_Code\SandboxAuth.cs
+App_Code\SandboxDigiLocker.cs
+BankKYCVevida.aspx.cs
+CheckLogin.aspx.cs
+IdActivationOnline.aspx.cs
+PanKYC.aspx.cs
+PanKYCVevida.aspx.cs
+ProcessAPIWithK.aspx.cs
+Web.config   (debug=false, customErrors=RemoteOnly, Logs folder hidden - check the server's own Web.config connection strings before overwriting)
+
+Do NOT upload: ZYVINTRA - App API.postman_collection.json, SiteDoc\*.sql, img\* - Copy.*, App_Data\SandboxLogs\, App_Data\SuperAdminCache\member-1115.xml

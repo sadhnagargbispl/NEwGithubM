@@ -1,0 +1,16 @@
+Admin (Basic-MLM-ADMIN) files changed on 2026-12-08 (GitHub merge 8d624b9 -> 4ea8c80 + go-live fixes). Upload these to the server.
+Run SuperAdminConfig\18_seed_merge5.sql and then 19_seed_merge6.sql on the master first.
+
+App_Code\SelectDbRouter.vb
+ApprovePaymentReqs.aspx.vb
+ApprovePaymentReqsCompwise.aspx.vb
+Idverified.aspx
+Idverified.aspx.vb
+IDVerifiedUpdate.aspx        (new page - needs a menu row to show in the menu)
+IDVerifiedUpdate.aspx.vb     (new)
+IncentiveDetailReportNewGeMart.aspx.vb
+SampleFileDownLoad.xlsx      (new)
+UploadExcel.aspx.vb          (one " _" line continuation added - VB 3.5 compiler)
+web.config   (debug=false, customErrors=RemoteOnly, images\ErrorLog.txt hidden - check the server's own web.config connection strings / CompanyID before overwriting)
+
+Do NOT upload: images\ErrorLog.txt (local test errors), memberprofile.txt (stray copy of page markup)
