@@ -1,7 +1,20 @@
-@model IReadOnlyList<SuperAdmin.Data.CompanyStore.Company>
+﻿@model IReadOnlyList<SuperAdmin.Data.CompanyStore.Company>
 @{
     ViewData["Title"] = "Companies";
     var q = ViewBag.Query as string;
+    var status = ViewBag.Status as string ?? "all";
+    int page = ViewBag.Page, pages = ViewBag.Pages, pageSize = ViewBag.PageSize, matched = ViewBag.Matched;
+    // Link to this list keeping the search + filter; page 1 / "all" are left out of the address.
+    string ListUrl(string st, int pg)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q)) parts.Add("q=" + Uri.EscapeDataString(q));
+        if (st != "all") parts.Add("status=" + st);
+        if (pg > 1) parts.Add("page=" + pg);
+        return "/companies" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
+    }
+    var first = matched == 0 ? 0 : (page - 1) * pageSize + 1;
+    var last = Math.Min(page * pageSize, matched);
 }
 <div class="page-head">
     <div>
@@ -11,6 +24,7 @@
     <form method="get" action="/companies" class="row" role="search">
         <label class="sr-only" for="q">Search companies</label>
         <input id="q" name="q" value="@q" class="input" style="width:240px" placeholder="Name, website or ID" />
+        @if (status != "all") { <input type="hidden" name="status" value="@status" /> }
         <button type="submit" class="btn ghost">Search</button>
         @if (User.IsInRole(SuperAdmin.Data.Roles.Owner))
         {
@@ -20,10 +34,16 @@
 </div>
 
 <div class="steps" aria-label="How to use Super Admin">
-    <div class="card step"><b>1</b><div><strong>Select a company</strong><p class="muted">Click its row below, or choose it under “Company” in the side menu.</p></div></div>
+    <div class="card step"><b>1</b><div><strong>Select a company</strong><p class="muted">Click its row below. On every settings page you can switch company from the box at the top.</p></div></div>
     <div class="card step"><b>2</b><div><strong>Choose a section</strong><p class="muted">Business Terms, Joining &amp; Profile Forms, Logo &amp; Colours, Menus and more. Each page explains what it controls.</p></div></div>
     <div class="card step"><b>3</b><div><strong>Change and save</strong><p class="muted">An empty value or “Default” leaves the panel unchanged. Every save is recorded in the Change log.</p></div></div>
 </div>
+
+<nav class="seg" aria-label="Filter by status">
+    <a class="@(status == "all" ? "on" : "")" href="@ListUrl("all", 1)" aria-current="@(status == "all" ? "page" : null)">All <span class="faint">(@ViewBag.Total)</span></a>
+    <a class="@(status == "active" ? "on" : "")" href="@ListUrl("active", 1)" aria-current="@(status == "active" ? "page" : null)">Active <span class="faint">(@ViewBag.ActiveCount)</span></a>
+    <a class="@(status == "inactive" ? "on" : "")" href="@ListUrl("inactive", 1)" aria-current="@(status == "inactive" ? "page" : null)">Deactive <span class="faint">(@ViewBag.InactiveCount)</span></a>
+</nav>
 
 <div class="card">
     <div class="table-wrap">
@@ -39,14 +59,17 @@
                 </tr>
             </thead>
             <tbody>
-                <tr data-href="/company/0">
-                    <td class="faint">0</td>
-                    <td><strong>All companies</strong><div class="faint small">Default values every company starts from</div></td>
-                    <td class="hide-sm faint">—</td>
-                    <td><span class="chip info">Default</span></td>
-                    <td class="num">—</td>
-                    <td><a class="btn ghost sm" href="/company/0">Open</a></td>
-                </tr>
+                @if (page == 1 && status == "all" && string.IsNullOrWhiteSpace(q))
+                {
+                    <tr data-href="/company/0">
+                        <td class="faint">0</td>
+                        <td><strong>All companies</strong><div class="faint small">Default values every company starts from</div></td>
+                        <td class="hide-sm faint">—</td>
+                        <td><span class="chip info">Default</span></td>
+                        <td class="num">—</td>
+                        <td><a class="btn ghost sm" href="/company/0">Open</a></td>
+                    </tr>
+                }
                 @foreach (var c in Model)
                 {
                     <tr data-href="/company/@c.Id">
@@ -60,17 +83,39 @@
                 }
                 @if (Model.Count == 0)
                 {
-                    <tr><td colspan="6" class="muted" style="padding:28px 16px; text-align:center">No company matches “@q”.</td></tr>
+                    <tr><td colspan="6" class="muted" style="padding:28px 16px; text-align:center">No company found@(string.IsNullOrWhiteSpace(q) ? "" : $" for “{q}”")@(status == "all" ? "" : status == "active" ? " among active companies" : " among deactive companies").</td></tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
-<p class="faint small" style="margin-top:10px">Showing @Model.Count of @ViewBag.Total companies</p>
+<div class="pager-row">
+    <p class="faint small">Showing @first–@last of @matched companies@(matched != ViewBag.Total ? $" (total {ViewBag.Total})" : "")</p>
+    @if (pages > 1)
+    {
+        <nav class="pager" aria-label="Pages">
+            @if (page > 1) { <a href="@ListUrl(status, page - 1)">‹ Previous</a> } else { <span class="off">‹ Previous</span> }
+            @for (var p = 1; p <= pages; p++)
+            {
+                // Show first, last and 2 either side of the current page; "…" for the gaps.
+                if (p == 1 || p == pages || Math.Abs(p - page) <= 2)
+                {
+                    if (p == page) { <span class="on" aria-current="page">@p</span> }
+                    else { <a href="@ListUrl(status, p)">@p</a> }
+                }
+                else if (p == 2 || p == pages - 1)
+                {
+                    <span class="gap">…</span>
+                }
+            }
+            @if (page < pages) { <a href="@ListUrl(status, page + 1)">Next ›</a> } else { <span class="off">Next ›</span> }
+        </nav>
+    }
+</div>
 
 @section Scripts {
     @if (Context.Request.Query.ContainsKey("pick"))
     {
-        <script>sa.toast('Select a company first, from this list or under “Company” in the side menu.', 'error');</script>
+        <script>sa.toast('Select a company first from this list.', 'error');</script>
     }
 }

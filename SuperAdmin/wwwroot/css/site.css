@@ -2,24 +2,25 @@
    dark mode = prefers-color-scheme unless the person picked a theme
    (html[data-theme]). */
 
+/* Colours follow the company logo (wwwroot/img/logo.jpg): globe blue #225AA5 + charcoal / grey lettering. */
 :root {
-  --brand: #1f5fbf;
+  --brand: #225aa5;
   --brand-ink: #ffffff;
-  --brand-soft: #e8f0fc;
-  --navy: #00254e;
-  --canvas: #f4f6fa;
+  --brand-soft: #e9eff8;
+  --navy: #163d70;
+  --canvas: #f5f6f8;
   --surface: #ffffff;
-  --surface-2: #f0f3f8;
-  --line: #e2e7ef;
-  --ink: #142033;
-  --ink-muted: #4d5b70;
-  --ink-faint: #7a8699;
+  --surface-2: #f0f2f5;
+  --line: #e1e4e9;
+  --ink: #202833;
+  --ink-muted: #555d68;
+  --ink-faint: #7f8690;
   --ok: #157347;
   --ok-bg: #e7f5ee;
   --danger: #b42318;
   --danger-bg: #fdecea;
-  --info: #1e5aa8;
-  --info-bg: #e8f0fb;
+  --info: #225aa5;
+  --info-bg: #e9eff8;
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
   --radius: 10px;
   color-scheme: light;
@@ -27,44 +28,44 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --brand: #5b9bf0;
-    --brand-ink: #071425;
-    --brand-soft: #16263d;
-    --canvas: #0d131c;
-    --surface: #141c27;
-    --surface-2: #1b2532;
-    --line: #273345;
-    --ink: #e6ebf2;
-    --ink-muted: #a7b2c3;
-    --ink-faint: #7d8899;
+    --brand: #6e9bd6;
+    --brand-ink: #0a1424;
+    --brand-soft: #17253a;
+    --canvas: #121417;
+    --surface: #1a1d22;
+    --surface-2: #22262c;
+    --line: #30353d;
+    --ink: #e8eaed;
+    --ink-muted: #aeb4bc;
+    --ink-faint: #858b94;
     --ok: #4cc38a;
     --ok-bg: #12291f;
     --danger: #f2877c;
     --danger-bg: #331a18;
-    --info: #7fb0f5;
-    --info-bg: #142338;
+    --info: #8fb2e0;
+    --info-bg: #172338;
     --shadow: none;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --brand: #5b9bf0;
-  --brand-ink: #071425;
-  --brand-soft: #16263d;
-  --canvas: #0d131c;
-  --surface: #141c27;
-  --surface-2: #1b2532;
-  --line: #273345;
-  --ink: #e6ebf2;
-  --ink-muted: #a7b2c3;
-  --ink-faint: #7d8899;
+  --brand: #6e9bd6;
+  --brand-ink: #0a1424;
+  --brand-soft: #17253a;
+  --canvas: #121417;
+  --surface: #1a1d22;
+  --surface-2: #22262c;
+  --line: #30353d;
+  --ink: #e8eaed;
+  --ink-muted: #aeb4bc;
+  --ink-faint: #858b94;
   --ok: #4cc38a;
   --ok-bg: #12291f;
   --danger: #f2877c;
   --danger-bg: #331a18;
-  --info: #7fb0f5;
-  --info-bg: #142338;
+  --info: #8fb2e0;
+  --info-bg: #172338;
   --shadow: none;
   color-scheme: dark;
 }
@@ -96,11 +97,10 @@ code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5
   display: flex; flex-direction: column; gap: 4px;
   background: var(--surface); border-right: 1px solid var(--line); padding: 16px 12px;
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 18px; }
-.brand-mark {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
-  background: var(--navy); color: #fff; font-weight: 700;
-}
+.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 6px 18px; }
+/* The logo is a JPG on white: keep it on a white tile so it also looks right in dark mode. */
+.brand-logo { display: block; background: #fff; border-radius: 8px; padding: 6px 8px; border: 1px solid var(--line); }
+.brand-logo img { display: block; width: 190px; max-width: 100%; height: auto; }
 .brand-name { font-weight: 600; }
 .brand-sub { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
 .nav-head { margin: 14px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
@@ -111,6 +111,18 @@ code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5
 .nav-link:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
 .nav-link.active { background: var(--brand); color: var(--brand-ink); font-weight: 500; }
 .nav-link svg { width: 18px; height: 18px; flex: none; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.seg a { padding: 6px 14px; border-radius: 7px; color: inherit; text-decoration: none; font-size: 13.5px; }
+.seg a:hover { background: var(--brand-soft); }
+.seg a.on { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
+.seg a.on .faint { color: inherit; opacity: .8; }
+.pager-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.pager { display: flex; flex-wrap: wrap; gap: 4px; }
+.pager a, .pager span { min-width: 34px; padding: 6px 10px; text-align: center; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: inherit; text-decoration: none; }
+.pager a:hover { background: var(--brand-soft); }
+.pager .on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 600; }
+.pager .off { opacity: .45; }
+.pager .gap { border-color: transparent; }
 .editing-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .editing-pick .input { height: 36px; width: auto; min-width: 260px; max-width: 100%; font-weight: 600; }
 .disabled-link { opacity: .5; }
@@ -394,9 +406,10 @@ table.table { width: 100%; border-collapse: collapse; }
 }
 .auth-form { padding: 44px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .auth-form h1 { font-size: 20px; }
+.auth-logo { display: block; width: 223px; max-width: 100%; height: auto; margin-bottom: 6px; background: #fff; border-radius: 8px; }
 .auth-side {
   color: #fff; padding: 44px; display: flex; flex-direction: column; justify-content: center; gap: 10px;
-  background: linear-gradient(150deg, #00254e 0%, #013a72 52%, #001126 100%);
+  background: linear-gradient(150deg, #225aa5 0%, #1a4b8c 50%, #202833 100%);
 }
 .auth-side .big { font-size: 34px; font-weight: 700; line-height: 1.15; }
 .auth-side p { color: rgba(255,255,255,.75); }

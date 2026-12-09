@@ -23,17 +23,35 @@ public sealed class HomeController : Controller
 
     /// <summary>All companies, with how much Super Admin has set for each.</summary>
     [HttpGet("/companies")]
-    public async Task<IActionResult> Companies(string? q, CancellationToken ct)
+    public async Task<IActionResult> Companies(string? q, string? status, int page = 1, CancellationToken ct = default)
     {
+        const int pageSize = 20;
         var all = await _companies.ListAsync(ct);
-        var list = string.IsNullOrWhiteSpace(q)
-            ? all
-            : all.Where(c => (c.Name ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
-                          || (c.Url ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
-                          || c.Id.ToString() == q.Trim()).ToList();
+        IEnumerable<CompanyStore.Company> found = all;
+        if (!string.IsNullOrWhiteSpace(q))
+            found = found.Where(c => (c.Name ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                                  || (c.Url ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                                  || c.Id.ToString() == q.Trim());
+        // Status filter: "active", "inactive", anything else = all.
+        status = status?.Trim().ToLowerInvariant();
+        if (status == "active") found = found.Where(c => c.IsActive);
+        else if (status == "inactive") found = found.Where(c => !c.IsActive);
+        else status = "all";
+
+        var matched = found.ToList();
+        var pages = Math.Max(1, (int)Math.Ceiling(matched.Count / (double)pageSize));
+        page = Math.Clamp(page, 1, pages);
+
         ViewBag.Query = q;
+        ViewBag.Status = status;
+        ViewBag.Page = page;
+        ViewBag.Pages = pages;
+        ViewBag.PageSize = pageSize;
+        ViewBag.Matched = matched.Count;
         ViewBag.Total = all.Count;
-        return View(list);
+        ViewBag.ActiveCount = all.Count(c => c.IsActive);
+        ViewBag.InactiveCount = all.Count(c => !c.IsActive);
+        return View(matched.Skip((page - 1) * pageSize).Take(pageSize).ToList());
     }
 
     [AllowAnonymous]

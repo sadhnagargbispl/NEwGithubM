@@ -7,12 +7,14 @@
     <script>
         try { var t = localStorage.getItem('sa.theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) { }
     </script>
+    <link rel="icon" href="~/favicon.ico" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
     <main class="auth">
         <div class="auth-card">
             <div class="auth-form">
+                <img class="auth-logo" src="~/img/logo.jpg" asp-append-version="true" alt="Bright Infocomp Services Pvt. Ltd." width="223" height="55" />
                 @RenderBody()
             </div>
             <div class="auth-side" aria-hidden="true">

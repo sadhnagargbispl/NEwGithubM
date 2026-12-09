@@ -18,13 +18,14 @@
         try { var t = localStorage.getItem('sa.theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) { }
         try { if (localStorage.getItem('sa.tech') === '1') document.documentElement.classList.add('show-tech'); } catch (e) { }
     </script>
+    <link rel="icon" href="~/favicon.ico" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
     <div class="shell">
         <aside class="sidebar" id="sidebar">
             <div class="brand">
-                <span class="brand-mark" aria-hidden="true">SA</span>
+                <a class="brand-logo" href="/"><img src="~/img/logo.jpg" asp-append-version="true" alt="Bright Infocomp Services Pvt. Ltd." width="223" height="55" /></a>
                 <span>
                     <span class="brand-name">Super Admin</span><br />
                     <span class="brand-sub">All panels · one place</span>
