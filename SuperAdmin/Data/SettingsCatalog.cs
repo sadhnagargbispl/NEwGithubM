@@ -5,7 +5,7 @@ namespace SuperAdmin.Data;
 
 /// <summary>
 /// The settings that replace the panels' hard-coded company (CompID) conditions.
-/// One JSON file per area in SuperAdminConfig/catalog (see CONVERSION-RULES.md);
+/// Listed in SuperAdminConfig/catalog/settings.json (every *.json there is read);
 /// the panels read each key with PanelConfig.IsOn / Text / Number / Label and
 /// fall back to today's behaviour when nothing is set. Files are re-read when
 /// they change, so a new batch of converted pages shows up without a restart.
