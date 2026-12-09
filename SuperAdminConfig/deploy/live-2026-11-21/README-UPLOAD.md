@@ -4,7 +4,7 @@ Is folder mein:
 
 | File / folder | Kya hai |
 |---|---|
-| `LIVE_MASTER_SETUP.sql` | Live **master** database par chalne wali EK script (01 → 16 sab ek saath, sahi order mein) |
+| `SuperAdminConfig\MASTER_SETUP.sql` | Live **master** database par chalne wali EK script (01 → 19 sab ek saath, sahi order mein) |
 | `SuperAdmin-upload\` | Super Admin website – yahi poora folder server par copy karna hai |
 
 ---
@@ -16,8 +16,8 @@ SSMS → master database par right-click → Tasks → Back Up. Backup ke bina a
 ## Step 2 – Script chalayein
 
 1. SSMS mein server se connect karein, **master database** chunein.
-2. `LIVE_MASTER_SETUP.sql` kholein.
-3. Line 26 par `PUT_LIVE_MASTER_NAME_HERE` ki jagah master database ka **naam** likhein
+2. `SuperAdminConfig\MASTER_SETUP.sql` kholein.
+3. Line 33 par `PUT_LIVE_MASTER_NAME_HERE` ki jagah master database ka **naam** likhein
    (jaise test ke liye `mlmmenumaster-test`).
 4. **F5** dabayein.
 5. Sabse neeche "=== DONE ===" aur ek chhoti table aani chahiye (FeatureRows ~2181, LabelRows ~29).

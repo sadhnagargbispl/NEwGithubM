@@ -33,7 +33,7 @@ public sealed class UserStore
         public DateTime CreatedAt { get; init; }
     }
 
-    /// <summary>False when 03_superadmin_users.sql has not been run yet.</summary>
+    /// <summary>False when SuperAdminConfig\MASTER_SETUP.sql has not been run yet.</summary>
     public async Task<bool> TablesExistAsync(CancellationToken ct = default)
     {
         await using var c = await _db.OpenAsync(ct);

@@ -4,7 +4,7 @@ using Dapper;
 namespace SuperAdmin.Data;
 
 /// <summary>
-/// Website addresses per panel (master table Cfg_CompanyHost, SuperAdminConfig\06_company_hosts.sql).
+/// Website addresses per panel (master table Cfg_CompanyHost, created by SuperAdminConfig\MASTER_SETUP.sql).
 /// The panels find the company by the website they open on. When member and admin
 /// panels use unrelated names (aventureuser.x.in / aventureadmin.x.in) each name is
 /// listed here; the panels' PanelConfig.CompanyUrl / PanelUrl read it.
@@ -57,7 +57,7 @@ public sealed partial class WebsiteStore
 
     // ---- SQL server address (Cfg_Feature, All companies, key db.server_address) ----
     // Proc_GetConnection1 swaps "localhost,1533" in stored connection strings for it
-    // (SuperAdminConfig\07_server_address_setting.sql). Empty = strings used as stored.
+    // (old script 07, kept out of MASTER_SETUP.sql on purpose - see its header). Empty = strings used as stored.
     public const string ServerKey = "db.server_address";
 
     [GeneratedRegex(@"^[A-Za-z0-9.\-]{1,200}(\\[A-Za-z0-9_$\-]{1,50})?(,\d{1,5})?$")] private static partial Regex ServerRx();

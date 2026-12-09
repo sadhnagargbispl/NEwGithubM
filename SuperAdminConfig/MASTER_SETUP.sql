@@ -1,10 +1,12 @@
 ﻿/* =============================================================================
-   LIVE MASTER SETUP - Super Admin + Member cPanel + Admin panel   (made 2026-11-21)
+   MASTER SETUP - ALL IN ONE   (made 2026-12-08)
+   Super Admin + Member cPanel + Admin panel: every script 01..19 that the master needs.
 
    RUN ON : the LIVE MASTER database only (the one that has M_CompanyMasterNew,
             M_ConnectionMaster, M_CompWiseWebMenuMaster - the panels' "sconstr").
-   HOW    : SSMS -> connect to the server -> open this file -> on line 26 type the
-            live master database name instead of PUT_LIVE_MASTER_NAME_HERE -> F5.
+   HOW    : SSMS -> connect to the server -> open this file -> on the line
+            "IF @here <> N'PUT_LIVE_MASTER_NAME_HERE'" type the master database name
+            (e.g. mlmmenumaster-test) instead of PUT_LIVE_MASTER_NAME_HERE -> F5.
    SAFE   : creates only NEW Super Admin tables / procedures (Cfg_*, SA_*).
             No panel table is changed. Seed rows are only added when missing
             (a value already set in Super Admin is never overwritten). The few
@@ -12,12 +14,17 @@
             Can be run again - it skips what already exists.
    TAKE A BACKUP of the master database first anyway.
 
+   INSIDE : 01, 03, 06, 08, 09 (4 files), 10, 11 (4 files), 12, 14 (4 files), 15, 16,
+            18 (GitHub merge 4 Dec), 19 (GitHub merge 8 Dec)
    NOT IN THIS FILE (on purpose):
      02  React read-only login       - React work was cancelled, not needed
      04, 05                          - already inside 01
      07  Proc_GetConnection1 change  - it REPLACES the live procedure; must first be
                                        compared with the live version (separate step)
-     17  Franchise / Shoppy / Web    - those panels are not ready yet
+     13                              - number never used
+     17  Franchise / Shoppy / Web    - those panels are not connected to Super Admin yet
+
+   On mlmmenumaster-test everything here has ALREADY been run (last: 18 + 19 on 8 Dec 2026).
    ============================================================================= */
 SET NOCOUNT ON;
 GO
@@ -2930,6 +2937,142 @@ EXEC dbo.Cfg_Touch @CompanyID = 1112;
 -- DispatchStatus: GitHub condition includes 1111 (added by the developers after the first seed).
 IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'dispatchstatus.log_and_update_purchase_req') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'dispatchstatus.log_and_update_purchase_req', N'1', 1, N'16_seed (from code)', GETDATE());
 EXEC dbo.Cfg_Touch @CompanyID = 1111;
+GO
+
+PRINT N'--- 18_seed_merge5.sql';
+GO
+/* 18_seed_merge5.sql (2026-12-04) - settings for the GitHub code merged on 4 Dec 2026
+   (member cPanel 364384d -> HEAD, Admin 339cf45 -> 8d624b9). Each row keeps exactly what GitHub's code
+   does for that company. Run on the MASTER (mlmmenumaster-test). Safe to run again. */
+SET NOCOUNT ON;
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.zyvintra_app_flow') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.zyvintra_app_flow', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.dailybinary_statement_link') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.dailybinary_statement_link', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1109 AND FeatureKey = 'appapi.directs_three_groups') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1109, 'appapi.directs_three_groups', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'appapi.directs_hide_sponsor_cols') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'appapi.directs_hide_sponsor_cols', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1115 AND FeatureKey = 'appapi.directs_hide_sponsor_cols') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1115, 'appapi.directs_hide_sponsor_cols', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'appapi.mydirects_hide_sponsor_name') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1112, 'appapi.mydirects_hide_sponsor_name', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'appapi.groupdirects_show_position') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1112, 'appapi.groupdirects_show_position', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1105 AND FeatureKey = 'appapi.directs_hide_bv') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1105, 'appapi.directs_hide_bv', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.directs_hide_package_col') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.directs_hide_package_col', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1106 AND FeatureKey = 'appapi.groupdirects_direct_indirect_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1106, 'appapi.groupdirects_direct_indirect_header', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1109 AND FeatureKey = 'appapi.groupdirects_direct_indirect_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1109, 'appapi.groupdirects_direct_indirect_header', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1109 AND FeatureKey = 'appapi.withdrawals_show_tds') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1109, 'appapi.withdrawals_show_tds', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'appapi.withdrawals_show_remark') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'appapi.withdrawals_show_remark', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1115 AND FeatureKey = 'appapi.withdrawals_show_remark') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1115, 'appapi.withdrawals_show_remark', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.directs_left_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.directs_left_label', N'Group A', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'appapi.directs_left_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1112, 'appapi.directs_left_label', N'ISP', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.directs_right_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.directs_right_label', N'Group B', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'appapi.directs_right_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1112, 'appapi.directs_right_label', N'BSP', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.mydirects_position_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.mydirects_position_header', N'Group Team', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1074 AND FeatureKey = 'appapi.mydirects_bv_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1074, 'appapi.mydirects_bv_header', N'Direct BV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1110 AND FeatureKey = 'appapi.mydirects_bv_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1110, 'appapi.mydirects_bv_header', N'Business', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'appapi.mydirects_bv_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'appapi.mydirects_bv_header', N'Direct PV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1110 AND FeatureKey = 'appapi.groupdirects_bv_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1110, 'appapi.groupdirects_bv_header', N'Business', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'appapi.groupdirects_bv_header') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'appapi.groupdirects_bv_header', N'PV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1074 AND FeatureKey = 'appapi.mydirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1074, 'appapi.mydirects_bv_row_label', N'Direct BV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1110 AND FeatureKey = 'appapi.mydirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1110, 'appapi.mydirects_bv_row_label', N'Direct Business', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'appapi.mydirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'appapi.mydirects_bv_row_label', N'Direct PV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1070 AND FeatureKey = 'appapi.groupdirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1070, 'appapi.groupdirects_bv_row_label', N'IP', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1074 AND FeatureKey = 'appapi.groupdirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1074, 'appapi.groupdirects_bv_row_label', N'BV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1110 AND FeatureKey = 'appapi.groupdirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1110, 'appapi.groupdirects_bv_row_label', N'Business', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'appapi.groupdirects_bv_row_label') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'appapi.groupdirects_bv_row_label', N'PV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1108 AND FeatureKey = 'appapi.myranks_pair_unit') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1108, 'appapi.myranks_pair_unit', N'RP', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1107 AND FeatureKey = 'appapi.myranks_pair_unit') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1107, 'appapi.myranks_pair_unit', N'BV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'appapi.myranks_pair_unit') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'appapi.myranks_pair_unit', N'BV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1102 AND FeatureKey = 'appapi.myranks_pair_unit') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1102, 'appapi.myranks_pair_unit', N'SV', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'idactivationpostal.delivery_by_hand_or_courier') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'idactivationpostal.delivery_by_hand_or_courier', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1116 AND FeatureKey = 'processapiwithk.join_password_form') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1116, 'processapiwithk.join_password_form', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1116 AND FeatureKey = 'processapiwithk.forgot_mail_to_member') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1116, 'processapiwithk.forgot_mail_to_member', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1102 AND FeatureKey = 'processapiwithk.referral_site_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1102, 'processapiwithk.referral_site_url', N'https://makeandgrowth.com', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1107 AND FeatureKey = 'processapiwithk.referral_site_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1107, 'processapiwithk.referral_site_url', N'https://alphaaevplug.in', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'processapiwithk.referral_site_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'processapiwithk.referral_site_url', N'http://zyvintra.com', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'processapiwithk.referral_site_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'processapiwithk.referral_site_url', N'http://expertholistic.com', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1116 AND FeatureKey = 'processapiwithk.referral_site_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1116, 'processapiwithk.referral_site_url', N'https://herbalworld.care', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1116 AND FeatureKey = 'shoppingredirect.shop_login_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1116, 'shoppingredirect.shop_login_url', N'http://herbalworld.care/Account/Directlogin', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'newjoiningfreeupwithotp.mobile_email_high_limit') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'newjoiningfreeupwithotp.mobile_email_high_limit', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1074 AND FeatureKey = 'addresskycmanual.address_proof_same_as_document_note') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1074, 'addresskycmanual.address_proof_same_as_document_note', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1108 AND FeatureKey = 'addresskycmanual.company_kyc') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1108, 'addresskycmanual.company_kyc', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'addresskycmanual.company_kyc') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'addresskycmanual.company_kyc', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'addresskycmanual.company_kyc') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'addresskycmanual.company_kyc', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1100 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1100, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1101 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1101, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1102 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1102, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1105 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1105, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1106 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1106, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1107 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1107, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1108 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1108, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1109 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1109, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1110 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1110, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1114 AND FeatureKey = 'addresskycmanual.skip_village_save') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1114, 'addresskycmanual.skip_village_save', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1113 AND FeatureKey = 'welcome.app_hide_buttons') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1113, 'welcome.app_hide_buttons', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'allupi.gateway_allowed') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'allupi.gateway_allowed', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'idactivationonline.open') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'idactivationonline.open', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1103 AND FeatureKey = 'investmentreportupdate.dispatch_feature') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1103, 'investmentreportupdate.dispatch_feature', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'kitproductmaster.hide_barcode_column') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'kitproductmaster.hide_barcode_column', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'profilewithpostal.show_dob') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'profilewithpostal.show_dob', N'1', 1, N'18_seed (GitHub merge 2026-12-04)', GETDATE());
+
+-- GitHub removed these companies from a condition: switch off / remove the old seed row so the company gets the default.
+UPDATE dbo.Cfg_Feature SET FeatureValue = N'0', UpdatedBy = N'18_seed (GitHub merge 2026-12-04)', UpdatedAt = GETDATE() WHERE CompanyID = 1111 AND FeatureKey IN ('newjoiningfreeupwithotp.mobile_unique', 'newjoiningfreeupwithotp.email_unique') AND FeatureValue <> N'0';
+UPDATE dbo.Cfg_Feature SET FeatureValue = N'0', UpdatedBy = N'18_seed (GitHub merge 2026-12-04)', UpdatedAt = GETDATE() WHERE CompanyID = 1112 AND FeatureKey = 'processapiwithk.join_state_form' AND FeatureValue <> N'0';
+DELETE dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'shoppingredirect.shop_login_url' AND FeatureValue = N'http://pulastyaglobals.in/Account/Directlogin';
+
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1070) EXEC dbo.Cfg_Touch @CompanyID = 1070;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1074) EXEC dbo.Cfg_Touch @CompanyID = 1074;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1100) EXEC dbo.Cfg_Touch @CompanyID = 1100;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1101) EXEC dbo.Cfg_Touch @CompanyID = 1101;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1102) EXEC dbo.Cfg_Touch @CompanyID = 1102;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1103) EXEC dbo.Cfg_Touch @CompanyID = 1103;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1105) EXEC dbo.Cfg_Touch @CompanyID = 1105;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1106) EXEC dbo.Cfg_Touch @CompanyID = 1106;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1107) EXEC dbo.Cfg_Touch @CompanyID = 1107;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1108) EXEC dbo.Cfg_Touch @CompanyID = 1108;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1109) EXEC dbo.Cfg_Touch @CompanyID = 1109;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1110) EXEC dbo.Cfg_Touch @CompanyID = 1110;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1111) EXEC dbo.Cfg_Touch @CompanyID = 1111;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1112) EXEC dbo.Cfg_Touch @CompanyID = 1112;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1113) EXEC dbo.Cfg_Touch @CompanyID = 1113;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1114) EXEC dbo.Cfg_Touch @CompanyID = 1114;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1115) EXEC dbo.Cfg_Touch @CompanyID = 1115;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1116) EXEC dbo.Cfg_Touch @CompanyID = 1116;
+GO
+
+PRINT N'--- 19_seed_merge6.sql';
+GO
+/* 19_seed_merge6.sql (2026-12-08) - settings for the GitHub cPanel code merged on 8 Dec 2026
+   (member cPanel 6665db7 -> e1aaf8b: CheckLogin, ProcessAPIWithK, AppApi, IdActivationOnline, KYC pages).
+   Each row keeps exactly what GitHub's code does for that company.
+   Run on the MASTER (mlmmenumaster-test) AFTER 18_seed_merge5.sql. Safe to run again.
+   A value that already exists (e.g. set in Super Admin) is never overwritten.
+   The DELETEs remove only old SEED rows that GitHub's new code no longer has (never Super Admin choices). */
+SET NOCOUNT ON;
+
+-- CheckLogin: shopping-site Add BV with PV + activation - GitHub moved this branch from 1112 to 1111
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'checklogin.addbv_income_with_pv') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'checklogin.addbv_income_with_pv', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+DELETE FROM dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'checklogin.addbv_income_with_pv' AND UpdatedBy LIKE '%seed%';
+
+-- App / older API joining (ProcessAPIWithK)
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'processapiwithk.join_password_from_request') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'processapiwithk.join_password_from_request', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'processapiwithk.join_company_regtype') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'processapiwithk.join_company_regtype', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+-- GitHub removed the 1112 "save country" joining branch (1112 now uses the common insert)
+DELETE FROM dbo.Cfg_Feature WHERE CompanyID = 1112 AND FeatureKey = 'processapiwithk.join_save_country' AND UpdatedBy LIKE '%seed%';
+-- App referral links for 1111 -> vevidawellness.com
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'processapiwithk.referral_site_url') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'processapiwithk.referral_site_url', N'https://vevidawellness.com', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'appapi.referral_link_vevidawellness') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'appapi.referral_link_vevidawellness', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+
+-- ADMIN panel (GitHub Basic-MLM-ADMIN 8d624b9 -> 4ea8c80)
+-- Payment request approval: 40% promo credit to fixed uplines (sp_VevidaPromoCredit40), whole approval in one transaction
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'approvepaymentreqs.promo_credit40') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'approvepaymentreqs.promo_credit40', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1111 AND FeatureKey = 'approvepaymentreqscompwise.promo_credit40') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1111, 'approvepaymentreqscompwise.promo_credit40', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+-- ID verification page: send the "verified" SMS
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1041 AND FeatureKey = 'idverified.verify_sms') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1041, 'idverified.verify_sms', N'1', 1, N'19_seed (GitHub merge 2026-12-08)', GETDATE());
+
+-- Sandbox KYC key / secret (kyc.sandbox_api_key, kyc.sandbox_api_secret): NOT seeded - enter them in Super Admin.
+
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1041) EXEC dbo.Cfg_Touch @CompanyID = 1041;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1111) EXEC dbo.Cfg_Touch @CompanyID = 1111;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1112) EXEC dbo.Cfg_Touch @CompanyID = 1112;
 GO
 
 PRINT N'=== DONE. Check: ===';
