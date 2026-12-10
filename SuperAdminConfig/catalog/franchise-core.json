@@ -29,6 +29,51 @@
       "label": "E-invoice: web address of the GST e-invoice service (ending with /). Today the TEST (sandbox) service is used - put the live address here when the company goes live.",
       "today": "https://gstsandbox.charteredinfo.com/ (sandbox = test)",
       "where": "TransactionAPIController.cs:3123 (eivital/dec/v1.04/auth), 3437 (eicore/dec/v1.03/Invoice)"
+    },
+    {
+      "key": "franchise.sms.invoice_text",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "InventoryManagement.API/Controllers/TransactionAPIController.cs",
+      "label": "SMS: text of the 'order billed' message sent to the customer - must match the DLT template; {amount} = bill amount, {bv} = BV of the bill, {rcp} = RCP",
+      "today": "\"Congrats! Your order is billed with {amount} RCP and {bv} BV, Thanx for shopping with PROGLEN. info: www.proglen.co.in PROGLEN\" for every company",
+      "where": "TransactionAPIController.cs SendInvoiceSMS"
+    },
+    {
+      "key": "franchise.sms.invoice_dlt_template_id",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "InventoryManagement.API/Controllers/TransactionAPIController.cs",
+      "label": "SMS: DLT template ID of the 'order billed' message",
+      "today": "1507162012817633678 (PROGLEN's) for every company",
+      "where": "TransactionAPIController.cs SendInvoiceSMS"
+    },
+    {
+      "key": "franchise.sms.gateway_url",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "InventoryManagement.API/Common/Program.cs",
+      "label": "SMS: full web address of the SMS gateway including this company's own key. Write {mobiles}, {message}, {sender} and {template} where those values go, e.g. http://control.smsdekho.com/api/sendhttp.php?authkey=YOUR_KEY&mobiles={mobiles}&message={message}&sender={sender}&route=4&country=91&DLT_TE_ID={template}",
+      "today": "smsdekho.com with PROGLEN's key written in the code, for every company",
+      "where": "Program.cs Send"
+    },
+    {
+      "key": "franchise.memberapi.logkey",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "InventoryManagement.API/Controllers/TransactionAPIController.cs",
+      "label": "Advanced: secret key (logkey) sent to the member-site API (see 'address of the member-site API')",
+      "today": "another company's key (Zoewellness) written in the code, for every company",
+      "where": "TransactionAPIController.cs CHECKPASS / LOGIN / balance calls"
+    },
+    {
+      "key": "franchise.einvoice.real_buyer_details",
+      "kind": "switch",
+      "panel": "franchise",
+      "page": "InventoryManagement.API/Controllers/TransactionAPIController.cs",
+      "label": "E-invoice: send the billed party's own GSTIN, PIN and state. Off = a fixed TEST buyer (GSTIN 29AWGPV7107B1Z1, PIN 562160, state 29) is sent - only right for the sandbox. Turn On together with the live e-invoice address.",
+      "today": "Off for every company (fixed test buyer)",
+      "where": "TransactionAPIController.cs Make_Inv_json (BuyerDtls / ShipDtls)"
     }
   ]
 }

@@ -3086,6 +3086,28 @@ IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1111) EXEC dbo.Cfg_To
 IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1112) EXEC dbo.Cfg_Touch @CompanyID = 1112;
 GO
 
+PRINT N'--- 20_seed_franchise_switches.sql';
+GO
+SET NOCOUNT ON;
+/* Franchise panel (Franchise_PAnels): screens that checked a fixed company ID in code now read these switches.
+   Seeds keep each company's behaviour of today. IsEnabled = 0 means Off. */
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1006 AND FeatureKey = 'franchise.dispatchorder1.show_paymode') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1006, 'franchise.dispatchorder1.show_paymode', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1055 AND FeatureKey = 'franchise.productmaster1030.show_product_for') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1055, 'franchise.productmaster1030.show_product_for', N'0', 0, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1007 AND FeatureKey = 'franchise.invoiceprint_copy.gstin_shows_aadhar') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1007, 'franchise.invoiceprint_copy.gstin_shows_aadhar', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1007 AND FeatureKey = 'franchise.invoiceprint_copy.vadic_terms') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1007, 'franchise.invoiceprint_copy.vadic_terms', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1038 AND FeatureKey = 'franchise.invoiceprint_copy.return_within_30_days') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1038, 'franchise.invoiceprint_copy.return_within_30_days', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1006 AND FeatureKey = 'franchise.distributorbillvadic.show_bill_type_message') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1006, 'franchise.distributorbillvadic.show_bill_type_message', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1007 AND FeatureKey = 'franchise.distributorbillvadic.show_bill_type_message') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1007, 'franchise.distributorbillvadic.show_bill_type_message', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1006 AND FeatureKey = 'franchise.distributorbillggs.show_bill_type_message') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1006, 'franchise.distributorbillggs.show_bill_type_message', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1007 AND FeatureKey = 'franchise.distributorbillggs.show_bill_type_message') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1007, 'franchise.distributorbillggs.show_bill_type_message', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF NOT EXISTS (SELECT 1 FROM dbo.Cfg_Feature WHERE CompanyID = 1020 AND FeatureKey = 'franchise.distributorbillggs.show_bill_type_message') INSERT dbo.Cfg_Feature (CompanyID, FeatureKey, FeatureValue, IsEnabled, UpdatedBy, UpdatedAt) VALUES (1020, 'franchise.distributorbillggs.show_bill_type_message', N'1', 1, N'20_seed (franchise code)', GETDATE());
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1006) EXEC dbo.Cfg_Touch @CompanyID = 1006;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1007) EXEC dbo.Cfg_Touch @CompanyID = 1007;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1020) EXEC dbo.Cfg_Touch @CompanyID = 1020;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1038) EXEC dbo.Cfg_Touch @CompanyID = 1038;
+IF EXISTS (SELECT 1 FROM dbo.M_CompanyMasterNew WHERE ID = 1055) EXEC dbo.Cfg_Touch @CompanyID = 1055;
+GO
+
 PRINT N'=== DONE. Check: ===';
 SELECT (SELECT COUNT(*) FROM dbo.Cfg_Feature) AS FeatureRows, (SELECT COUNT(*) FROM dbo.Cfg_Label) AS LabelRows,
        (SELECT COUNT(*) FROM dbo.SA_User) AS SuperAdminUsers, OBJECT_ID('dbo.Cfg_CompanyHost') AS HostTable;
