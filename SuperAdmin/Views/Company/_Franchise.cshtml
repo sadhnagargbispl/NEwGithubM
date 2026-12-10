@@ -1,0 +1,187 @@
+@model CompanyPageModel
+@using SuperAdmin.Data
+@*
+    Franchise details: the franchise panel's own copy of the company in the company's INVENTORY database.
+    Three independent forms - one failing to load does not hide the others.
+*@
+@{
+    var c = Model.Company;
+    var canEdit = User.IsInRole(Roles.Owner) || User.IsInRole(Roles.Admin);
+    var inv = Model.InvDetails;
+    var led = Model.Ledger;
+    var cfg = Model.FConfig;
+}
+
+@* ---------------------------------------------------------------- 1. company row *@
+<section class="card-pad stack" aria-labelledby="fr-company" style="border-bottom:1px solid var(--line)">
+    <div class="row" style="justify-content:space-between">
+        <h2 id="fr-company" style="margin:0; font-size:1.05rem">1. Company <span class="tech">(M_CompanyMaster)</span></h2>
+        @if (canEdit && inv is { Reachable: true } && Model.MlmDetails is { Reachable: true })
+        {
+            <button type="button" class="btn sm ghost" id="fr-fill" title="Copies the values of Company details (MLM database) into the boxes below. Nothing is saved until you press Save.">Fill from Company details</button>
+        }
+    </div>
+    @if (inv is null || !inv.Reachable)
+    {
+        <span class="flash error" style="display:block;margin:0">@(inv?.Problem ?? "The inventory database could not be opened.")</span>
+    }
+    else
+    {
+        <p class="muted small" style="margin:0">
+            Printed by the franchise panel on bills and pages. This is a separate copy from <a href="/company/@c.Id/details">Company details</a> - keep both the same.
+            @if (!string.IsNullOrEmpty(inv.LastModified)) { <span class="faint">Last changed: @inv.LastModified</span> }
+        </p>
+        <form method="post" asp-antiforgery="true" action="/company/@c.Id/franchise/company/save" class="stack" id="fr-company-form">
+            <input type="hidden" name="rowId" value="@inv.RowId" />
+            <fieldset class="details-grid" disabled="@(!canEdit)">
+                <legend class="sr-only">Company row in the inventory database</legend>
+                @foreach (var grp in CompanyDetailsStore.Fields.Where(f => inv.Values.ContainsKey(f.Column)).GroupBy(f => f.Group))
+                {
+                    <div class="details-group wide">@grp.Key</div>
+                    @foreach (var f in grp)
+                    {
+                        var val = Model.DetailsTyped is not null && Model.DetailsTyped.TryGetValue(f.Column, out var tv) ? tv : inv.Values[f.Column];
+                        var max = inv.MaxLength[f.Column];
+                        <label class="field @(f.Kind == "multiline" ? "wide" : "")">
+                            <span>@f.Label</span>
+                            @if (f.Kind == "multiline")
+                            {
+                                <textarea name="@f.Column" class="input" rows="3" maxlength="@(max > 0 ? max : null)">@val</textarea>
+                            }
+                            else if (f.Kind == "state" && inv.States.Count > 0)
+                            {
+                                <select name="@f.Column" class="input">
+                                    <option value="">- choose -</option>
+                                    @foreach (var s in inv.States) { <option value="@s.Code" selected="@(val == s.Code.ToString())">@s.Name</option> }
+                                    @if (!string.IsNullOrEmpty(val) && inv.States.All(s => s.Code.ToString() != val)) { <option value="@val" selected>Code @val (not in the state list)</option> }
+                                </select>
+                            }
+                            else
+                            {
+                                <input name="@f.Column" class="input @(f.Kind is "gst" or "gstish" or "pan" ? "mono" : "")" value="@val" maxlength="@(max > 0 ? max : null)"
+                                       inputmode="@(f.Kind switch { "phone" => "tel", "email" => "email", "state" => "numeric", _ => "text" })"
+                                       autocapitalize="@(f.Kind is "gst" or "gstish" or "pan" ? "characters" : null)" />
+                            }
+                            @if (f.Hint is not null) { <span class="faint small">@f.Hint</span> }
+                        </label>
+                    }
+                }
+            </fieldset>
+            @if (canEdit) { <div class="row"><button type="submit" class="btn">Save company</button></div> }
+        </form>
+    }
+</section>
+
+@* ---------------------------------------------------------------- 2. head office party *@
+<section class="card-pad stack" aria-labelledby="fr-ledger" style="border-bottom:1px solid var(--line)">
+    <h2 id="fr-ledger" style="margin:0; font-size:1.05rem">2. Head office party <span class="tech">(M_LedgerMaster, party code @(led?.Key ?? "WR"))</span></h2>
+    @if (led is null || !led.Reachable)
+    {
+        <span class="flash error" style="display:block;margin:0">@(led?.Problem ?? "The inventory database could not be opened.")</span>
+    }
+    else
+    {
+        <p class="muted small" style="margin:0">
+            The company's own party (warehouse / head office) - the seller on franchise bills. Only this one row is changed; franchise parties are not touched.
+            The party code comes from <a href="/company/@c.Id/panel?panel=franchise">Panel settings → Franchise panel</a> (<span class="mono">@FranchiseStore.WrCodeKey</span>).
+        </p>
+        <form method="post" asp-antiforgery="true" action="/company/@c.Id/franchise/ledger/save" class="stack">
+            <fieldset class="details-grid" disabled="@(!canEdit)">
+                <legend class="sr-only">Head office party</legend>
+                @await FieldsAsync("ledger", FranchiseStore.LedgerFields, led)
+            </fieldset>
+            @if (canEdit) { <div class="row"><button type="submit" class="btn">Save head office party</button></div> }
+        </form>
+    }
+</section>
+
+@* ---------------------------------------------------------------- 3. franchise settings *@
+<section class="card-pad stack" aria-labelledby="fr-config">
+    <h2 id="fr-config" style="margin:0; font-size:1.05rem">3. Franchise settings <span class="tech">(M_ConfigMaster)</span></h2>
+    @if (cfg is null || !cfg.Reachable)
+    {
+        <span class="flash error" style="display:block;margin:0">@(cfg?.Problem ?? "The inventory database could not be opened.")</span>
+    }
+    else
+    {
+        <p class="muted small" style="margin:0">Only the values the franchise panel actually uses are shown here.</p>
+        <form method="post" asp-antiforgery="true" action="/company/@c.Id/franchise/config/save" class="stack">
+            <fieldset class="details-grid" disabled="@(!canEdit)">
+                <legend class="sr-only">Franchise settings</legend>
+                @await FieldsAsync("config", FranchiseStore.ConfigFields, cfg)
+            </fieldset>
+            @if (canEdit) { <div class="row"><button type="submit" class="btn">Save franchise settings</button></div> }
+        </form>
+    }
+    <p class="faint small" style="margin:0">
+        Not edited here on purpose: SMS / mail / FTP passwords (never shown), and the franchise admin login
+        <span class="tech">(Inv_M_UserMaster - its password is stored as plain text; to be fixed in the security step)</span>.
+    </p>
+</section>
+
+@functions {
+    // One box per field of a franchise part; shows back what was typed when a save was refused.
+    private async Task<Microsoft.AspNetCore.Html.IHtmlContent> FieldsAsync(string part, FranchiseStore.Field[] fields, FranchiseStore.Section s)
+    {
+        await Task.CompletedTask;
+        var html = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+        string Enc(string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        foreach (var grp in fields.Where(f => s.Values.ContainsKey(f.Column)).GroupBy(f => f.Group))
+        {
+            html.AppendHtml($"<div class=\"details-group wide\">{Enc(grp.Key)}</div>");
+            foreach (var f in grp)
+            {
+                var typed = Model.FranchiseTyped is not null && Model.FranchiseTyped.TryGetValue($"{part}:{f.Column}", out var tv) ? tv : null;
+                var val = typed ?? s.Values[f.Column] ?? "";
+                var max = s.MaxLength.TryGetValue(f.Column, out var m) && m > 0 && f.Kind is "text" or "phone" or "email" or "gst" or "pan" ? $" maxlength=\"{m}\"" : "";
+                string input;
+                switch (f.Kind)
+                {
+                    case "yn":
+                        input = $"<select name=\"{f.Column}\" class=\"input\"><option value=\"Y\"{(val == "Y" ? " selected" : "")}>Yes</option><option value=\"N\"{(val == "N" ? " selected" : "")}>No</option>"
+                              + (val is "Y" or "N" ? "" : $"<option value=\"{Enc(val)}\" selected>{(val.Length == 0 ? "(not set)" : Enc(val))}</option>") + "</select>";
+                        break;
+                    case "state" when s.States.Count > 0:
+                        var opts = string.Concat(s.States.Select(st => $"<option value=\"{st.Code}\"{(val == st.Code.ToString() ? " selected" : "")}>{Enc(st.Name)}</option>"));
+                        if (val.Length > 0 && s.States.All(st => st.Code.ToString() != val)) opts += $"<option value=\"{Enc(val)}\" selected>Code {Enc(val)} (not in the state list)</option>";
+                        input = $"<select name=\"{f.Column}\" class=\"input\"><option value=\"\">- choose -</option>{opts}</select>";
+                        break;
+                    case "date":
+                        input = $"<input type=\"date\" name=\"{f.Column}\" class=\"input\" value=\"{Enc(val)}\" />";
+                        break;
+                    case "day":
+                        input = $"<input type=\"number\" name=\"{f.Column}\" class=\"input mono\" value=\"{Enc(val)}\" min=\"1\" max=\"31\" step=\"1\" />";
+                        break;
+                    default:
+                        var mono = f.Kind is "gst" or "pan" or "pin" or "mobile" ? " mono" : "";
+                        var mode = f.Kind switch { "phone" or "mobile" => "tel", "email" => "email", "pin" => "numeric", _ => "text" };
+                        input = $"<input name=\"{f.Column}\" class=\"input{mono}\" value=\"{Enc(val)}\"{max} inputmode=\"{mode}\" />";
+                        break;
+                }
+                html.AppendHtml($"<label class=\"field\"><span>{Enc(f.Label)}</span>{input}"
+                                + (f.Hint is null ? "" : $"<span class=\"faint small\">{Enc(f.Hint)}</span>") + "</label>");
+            }
+        }
+        return html;
+    }
+}
+
+@if (canEdit && inv is { Reachable: true } && Model.MlmDetails is { Reachable: true })
+{
+    <script>
+        (function () {
+            // Company details (MLM database) values - only the columns both copies have. Nothing is saved until Save is pressed.
+            var mlm = @Json.Serialize(Model.MlmDetails.Values.Where(kv => inv.Values.ContainsKey(kv.Key) && !string.IsNullOrEmpty(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value));
+            var btn = document.getElementById('fr-fill');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var form = document.getElementById('fr-company-form'), n = 0;
+                Object.keys(mlm).forEach(function (k) {
+                    var el = form.elements[k];
+                    if (el && el.value !== mlm[k]) { el.value = mlm[k]; n++; }
+                });
+                if (window.sa && sa.toast) sa.toast(n ? n + ' box(es) filled from Company details - check them, then press Save company.' : 'Already the same as Company details.', n ? 'ok' : 'info');
+            });
+        })();
+    </script>
+}

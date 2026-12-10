@@ -30,6 +30,11 @@ public static class Catalog
         new("term.downline", "Downline"),
         new("term.payout", "Payout"),
         new("term.wallet", "Wallet"),
+        // Franchise panel words (its web.config captions today: CustomerCaption, RepurchaseCaption, JoiningCaption, BarcodeCaption)
+        new("term.customer", "Consultant (PC)", "franchise panel: the buyer on a bill"),
+        new("term.repurchase_invoice", "Repurchase Invoice", "franchise panel"),
+        new("term.joining_invoice", "Activation Invoice", "franchise panel: first bill of a member"),
+        new("term.barcode", "Barcode", "franchise panel"),
     ];
 
     /// <summary>Value units (the code stays; only the shown name changes).</summary>
@@ -37,6 +42,7 @@ public static class Catalog
     [
         new("BV", "BV"), new("PV", "PV"), new("SP", "SP"),
         new("EV", "EV"), new("SV", "SV"), new("RP", "RP"),
+        new("CV", "CV"),   // franchise panel (CVCaption)
     ];
 
     // ---- forms ---------------------------------------------------------------

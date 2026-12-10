@@ -12,7 +12,7 @@ namespace SuperAdmin.Controllers;
 [Route("company/{id:int}")]
 public sealed class CompanyController : Controller
 {
-    private static readonly string[] Tabs = ["master", "connections", "details", "websites", "words", "units", "rules", "forms", "branding", "menus", "dashboard", "panel", "changes"];
+    private static readonly string[] Tabs = ["master", "connections", "details", "franchise", "websites", "words", "units", "rules", "forms", "branding", "menus", "dashboard", "panel", "changes"];
 
     private readonly CompanyStore _companies;
     private readonly ConfigStore _config;
@@ -22,10 +22,12 @@ public sealed class CompanyController : Controller
     private readonly WebsiteStore _websites;
     private readonly MasterStore _masters;
     private readonly NewCompanyStore _newCompany;
+    private readonly FranchiseStore _franchise;
 
     public CompanyController(CompanyStore companies, ConfigStore config, MenuStore menus, SettingsCatalog catalog, CompanyDetailsStore details,
-                             WebsiteStore websites, MasterStore masters, NewCompanyStore newCompany)
+                             WebsiteStore websites, MasterStore masters, NewCompanyStore newCompany, FranchiseStore franchise)
     {
+        _franchise = franchise;
         _companies = companies;
         _config = config;
         _menus = menus;
@@ -70,6 +72,16 @@ public sealed class CompanyController : Controller
                 if (TempData["DetailsTyped"] is string typedJson)
                     vm.DetailsTyped = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(typedJson);
                 break;
+            case "franchise" when id != 0:   // the company's inventory database; three independent parts
+                vm.InvDetails = await _details.GetAsync(id, ct, inventory: true);
+                if (vm.InvDetails.Reachable) vm.MlmDetails = await _details.GetAsync(id, ct);   // only for "fill from Company details"
+                vm.Ledger = await _franchise.LedgerAsync(id, ct);
+                vm.FConfig = await _franchise.ConfigAsync(id, ct);
+                if (TempData["DetailsTyped"] is string invTyped)
+                    vm.DetailsTyped = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(invTyped);
+                if (TempData["FranchiseTyped"] is string frTyped)
+                    vm.FranchiseTyped = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(frTyped);
+                break;
             case "websites":
                 if (id != 0) vm.Websites = await _websites.GetAsync(id, ct);   // addresses belong to one company
                 else vm.ServerAddress = await _websites.ServerAddressAsync(ct); // SQL server address, for every company
@@ -86,8 +98,16 @@ public sealed class CompanyController : Controller
                 vm.MenuPanel = MenuStore.Find(panel) ?? MenuStore.Panels[0];
                 if (id != 0)   // menus live per company; "All companies" has none
                 {
-                    vm.Menu = await _menus.CompanyMenuAsync(vm.MenuPanel, id, ct);
-                    vm.MenuMissing = await _menus.MissingAsync(vm.MenuPanel, id, ct);
+                    try
+                    {
+                        vm.Menu = await _menus.CompanyMenuAsync(vm.MenuPanel, id, ct);
+                        vm.MenuMissing = await _menus.MissingAsync(vm.MenuPanel, id, ct);
+                    }
+                    // the franchise menu is in the company's inventory database - it may have none, or be unreachable
+                    catch (Exception ex) when (vm.MenuPanel.Inventory && ex is InvalidOperationException or Microsoft.Data.SqlClient.SqlException)
+                    {
+                        vm.MenuProblem = ex.Message;
+                    }
                 }
                 break;
             case "dashboard":
@@ -157,13 +177,56 @@ public sealed class CompanyController : Controller
         new(@"^[0-9+\-\s/,]{6,40}$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     [HttpPost("details/save"), Authorize(Policy = Policies.CanEdit)]
-    public async Task<IActionResult> SaveDetails(int id, decimal rowId, CancellationToken ct)
+    public Task<IActionResult> SaveDetails(int id, decimal rowId, CancellationToken ct) => SaveCompanyRow(id, rowId, inventory: false, ct);
+
+    // Franchise details → the company row in the INVENTORY database (same table, same checks).
+    [HttpPost("franchise/company/save"), Authorize(Policy = Policies.CanEdit)]
+    public Task<IActionResult> SaveFranchiseCompany(int id, decimal rowId, CancellationToken ct) => SaveCompanyRow(id, rowId, inventory: true, ct);
+
+    [HttpPost("franchise/ledger/save"), Authorize(Policy = Policies.CanEdit)]
+    public Task<IActionResult> SaveFranchiseLedger(int id, CancellationToken ct) => SaveFranchisePart(id, ledger: true, ct);
+
+    [HttpPost("franchise/config/save"), Authorize(Policy = Policies.CanEdit)]
+    public Task<IActionResult> SaveFranchiseConfig(int id, CancellationToken ct) => SaveFranchisePart(id, ledger: false, ct);
+
+    private async Task<IActionResult> SaveFranchisePart(int id, bool ledger, CancellationToken ct)
     {
         if (id == 0) return BadRequest();
         var company = await _companies.GetAsync(id, ct);
         if (company is null) return NotFound();
-        var current = await _details.GetAsync(id, ct);
-        if (!current.Reachable) return Back(id, "details", current.Problem ?? "The company's database could not be opened.", error: true);
+        var part = ledger ? "ledger" : "config";
+        var current = ledger ? await _franchise.LedgerAsync(id, ct) : await _franchise.ConfigAsync(id, ct);
+        if (!current.Reachable) return Back(id, "franchise", current.Problem ?? "The inventory database could not be opened.", error: true);
+
+        var (errors, typed) = FranchiseStore.Check(ledger ? FranchiseStore.LedgerFields : FranchiseStore.ConfigFields, current,
+                                                   col => Request.Form[col].ToString());
+        string Typed() => System.Text.Json.JsonSerializer.Serialize(typed.ToDictionary(kv => $"{part}:{kv.Key}", kv => kv.Value));
+        if (errors.Count > 0)
+        {
+            TempData["FranchiseTyped"] = Typed();
+            return Back(id, "franchise", "Could not save. " + string.Join(" ", errors), error: true);
+        }
+        try
+        {
+            var changed = ledger ? await _franchise.SaveLedgerAsync(id, typed, Actor, ct) : await _franchise.SaveConfigAsync(id, typed, Actor, ct);
+            if (changed.Count == 0) return Back(id, "franchise", "No changes to save.");
+            return Back(id, "franchise", $"Saved to {company.Name}'s inventory database ({(ledger ? "head office party" : "franchise settings")}): {string.Join(", ", changed)}. The franchise panel uses it from its next page.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.SqlClient.SqlException)
+        {
+            TempData["FranchiseTyped"] = Typed();
+            return Back(id, "franchise", "Could not save. " + ex.Message, error: true);
+        }
+    }
+
+    private async Task<IActionResult> SaveCompanyRow(int id, decimal rowId, bool inventory, CancellationToken ct)
+    {
+        var tab = inventory ? "franchise" : "details";
+        if (id == 0) return BadRequest();
+        var company = await _companies.GetAsync(id, ct);
+        if (company is null) return NotFound();
+        var current = await _details.GetAsync(id, ct, inventory);
+        if (!current.Reachable) return Back(id, tab, current.Problem ?? "The company's database could not be opened.", error: true);
 
         var typed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var errors = new List<string>();
@@ -196,20 +259,22 @@ public sealed class CompanyController : Controller
         {
             TempData["FlashError"] = "Could not save. " + string.Join(" ", errors);
             TempData["DetailsTyped"] = System.Text.Json.JsonSerializer.Serialize(typed);
-            return RedirectToAction(nameof(Index), new { id, tab = "details" });
+            return RedirectToAction(nameof(Index), new { id, tab });
         }
 
         try
         {
-            var changes = await _details.SaveAsync(id, rowId, typed, Actor, ct);
-            if (changes.Count == 0) return Back(id, "details", "No changes to save.");
+            var changes = await _details.SaveAsync(id, rowId, typed, Actor, ct, inventory);
+            if (changes.Count == 0) return Back(id, tab, "No changes to save.");
             var names = changes.Select(ch => CompanyDetailsStore.Fields.First(f => f.Column == ch.Column).Label);
-            return Back(id, "details", $"Saved to {company.Name}'s database: {string.Join(", ", names)}. Panels will show the change on their next page load.");
+            return Back(id, tab, inventory
+                ? $"Saved to {company.Name}'s inventory database: {string.Join(", ", names)}. The franchise panel shows it within 10 minutes (it keeps the company row for 10 minutes)."
+                : $"Saved to {company.Name}'s database: {string.Join(", ", names)}. Panels will show the change on their next page load.");
         }
         catch (Exception ex)
         {
             TempData["DetailsTyped"] = System.Text.Json.JsonSerializer.Serialize(typed);
-            return Back(id, "details", "Could not save. " + ex.Message, error: true);
+            return Back(id, tab, "Could not save. " + ex.Message, error: true);
         }
     }
 
@@ -563,7 +628,12 @@ public sealed class CompanyController : Controller
             null;
         if (error is not null) return BackMenu(id, p, error, error: true);
 
-        var ok = await _menus.UpdateAsync(p, id, aid, name!, order!, link, shown, User.Identity?.Name ?? "?", ct);
+        bool ok;
+        try { ok = await _menus.UpdateAsync(p, id, aid, name!, order!, link, shown, User.Identity?.Name ?? "?", ct); }
+        catch (Exception ex) when (p.Inventory && ex is InvalidOperationException or Microsoft.Data.SqlClient.SqlException)
+        {
+            return BackMenu(id, p, "Could not save. " + ex.Message, error: true);   // franchise menu: whole-number order, length, database
+        }
         return ok ? BackMenu(id, p, $"Saved: {name} ({(shown ? "shown" : "hidden")})", open: aid) : BackMenu(id, p, "This menu item was not found for this company.", error: true);
     }
 
@@ -571,7 +641,7 @@ public sealed class CompanyController : Controller
     public async Task<IActionResult> AddMenu(int id, string panel, long menuId, CancellationToken ct)
     {
         var p = MenuStore.Find(panel);
-        if (p is null || id == 0) return BadRequest();
+        if (p is null || p.Inventory || id == 0) return BadRequest();   // the franchise menu has no master list
         var ok = await _menus.AddFromMasterAsync(p, id, menuId, User.Identity?.Name ?? "?", ct);
         return ok ? BackMenu(id, p, "Menu item added and shown in the panel.", added: menuId) : BackMenu(id, p, "This menu item already exists for this company, or is not in the master menu list.", error: true);
     }

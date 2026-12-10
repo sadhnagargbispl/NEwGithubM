@@ -11,11 +11,14 @@ namespace SuperAdmin.Data;
 /// Proc_GetConnection1 @CompID, first row = the database they write to.
 /// Columns differ between company databases, so only the ones that exist are shown;
 /// password columns (SMS / mail / FTP) are never read or written here.
+/// inventory = true: the same table in the company's INVENTORY database (franchise panel),
+/// which has its own copy of the company row.
 /// </summary>
 public sealed class CompanyDetailsStore
 {
     private readonly Db _db;
-    public CompanyDetailsStore(Db db) => _db = db;
+    private readonly CompanyDb _companyDb;
+    public CompanyDetailsStore(Db db, CompanyDb companyDb) { _db = db; _companyDb = companyDb; }
 
     public sealed record Field(string Column, string Label, string Group, string? Hint = null, string Kind = "text");
 
@@ -56,12 +59,14 @@ public sealed class CompanyDetailsStore
         public string? LastModified { get; init; }
     }
 
-    public async Task<Details> GetAsync(int companyId, CancellationToken ct = default)
+    public async Task<Details> GetAsync(int companyId, CancellationToken ct = default, bool inventory = false)
     {
         string? cs;
-        try { cs = await CompanyConnectionAsync(companyId, ct); }
+        try { cs = await _companyDb.ConnectionAsync(companyId, inventory, ct); }
         catch (Exception ex) { return new Details { Problem = "Could not ask the master database for this company's database: " + ex.Message }; }
-        if (cs is null) return new Details { Problem = "The master database has no database connection for this company (Proc_GetConnection1 returned nothing)." };
+        if (cs is null) return new Details { Problem = inventory
+            ? "This company has no Inventory Module connection. Add it in Database connections first."
+            : "The master database has no database connection for this company (Proc_GetConnection1 returned nothing)." };
 
         try
         {
@@ -122,10 +127,10 @@ public sealed class CompanyDetailsStore
 
     /// <summary>Writes the changed values only. Returns (column, old, new) for each change.</summary>
     public async Task<List<(string Column, string? Old, string New)>> SaveAsync(int companyId, decimal rowId,
-        IReadOnlyDictionary<string, string> values, string by, CancellationToken ct = default)
+        IReadOnlyDictionary<string, string> values, string by, CancellationToken ct = default, bool inventory = false)
     {
-        var cs = await CompanyConnectionAsync(companyId, ct) ?? throw new InvalidOperationException("No database for this company.");
-        var current = await GetAsync(companyId, ct);
+        var cs = await _companyDb.ConnectionAsync(companyId, inventory, ct) ?? throw new InvalidOperationException("No database for this company.");
+        var current = await GetAsync(companyId, ct, inventory);
         if (!current.Reachable || current.RowId != rowId) throw new InvalidOperationException("The company row changed - open the page again.");
 
         var changes = new List<(string Column, string? Old, string New)>();
@@ -156,25 +161,9 @@ public sealed class CompanyDetailsStore
         await using var m = await _db.OpenAsync(ct);
         await using var tx = m.BeginTransaction();
         foreach (var ch in changes)
-            await ConfigStore.LogAsync(m, tx, companyId, "company", ch.Column, "update", ch.Old, ch.New, by);
+            await ConfigStore.LogAsync(m, tx, companyId, inventory ? "franchise" : "company", inventory ? "inv.company." + ch.Column : ch.Column,
+                                       "update", ch.Old, ch.New, by);
         await tx.CommitAsync(ct);
         return changes;
-    }
-
-    /// <summary>The company database the panels write to (first row of Proc_GetConnection1).</summary>
-    private async Task<string?> CompanyConnectionAsync(int companyId, CancellationToken ct)
-    {
-        await using var c = await _db.OpenAsync(ct);
-        // The panels pass the id as text: Exec Proc_GetConnection1 '1113'
-        var row = (IDictionary<string, object?>?)await c.QueryFirstOrDefaultAsync(
-            "EXEC dbo.Proc_GetConnection1 @CompID;", new { CompID = companyId.ToString() });
-        var raw = row is not null && row.TryGetValue("ConnectionString", out var v) ? v?.ToString() : null;
-        if (string.IsNullOrWhiteSpace(raw)) return null;
-        var b = new SqlConnectionStringBuilder(raw) { ApplicationName = "Super Admin" };
-        if (!raw.Contains("TrustServerCertificate", StringComparison.OrdinalIgnoreCase)) b.TrustServerCertificate = true;
-        // The legacy rows carry "Connect Timeout=200000000"; the panels' old client accepts it, but this
-        // client turns it into milliseconds and overflows ("millisecondsDelay" out of range). Keep it sane.
-        if (b.ConnectTimeout <= 0 || b.ConnectTimeout > 60) b.ConnectTimeout = 30;
-        return b.ConnectionString;
     }
 }

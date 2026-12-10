@@ -1,0 +1,34 @@
+{
+  // Franchise panel (Franchise_PAnels, Pulstyainv.sln) - values written in its code / web.config today,
+  // added 2026-12-10 (Phase 1). The panel reads them once its PanelConfig reader is added (Phase 2);
+  // until then nothing changes in the panel. Empty = today's value.
+  "settings": [
+    {
+      "key": "franchise.wr_party_code",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "Company (all pages)",
+      "label": "Party code of the company's own head office / warehouse party (only this party may sign in to the franchise admin; it is left out of franchise reports). Super Admin's Franchise details also finds the head office row by it.",
+      "today": "WR (web.config WRPartyCode, and \"WR\" written in the code)",
+      "where": "Web.config WRPartyCode; LoginController.cs:37, CustomerBill.cshtml:1985, ConsistencyReport.cshtml:240, FranchiseeCommission.cshtml:237, FranchiseeBVCommission.cshtml:284, ProductAPIController.cs:720, TransactionAPIController.cs:4615, 7504, 8783"
+    },
+    {
+      "key": "franchise.productinfo.image_base_url",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "Views/Product/ProductInfoMaster.cshtml",
+      "label": "Product information: web address (ending with /) the product pictures in the list are opened from",
+      "today": "https://franchise.myhemalika.com/ProductImages/ (another company's site)",
+      "where": "ProductInfoMaster.cshtml:61 (6 times)"
+    },
+    {
+      "key": "franchise.einvoice.api_base_url",
+      "kind": "text",
+      "panel": "franchise",
+      "page": "InventoryManagement.API/Controllers/TransactionAPIController.cs",
+      "label": "E-invoice: web address of the GST e-invoice service (ending with /). Today the TEST (sandbox) service is used - put the live address here when the company goes live.",
+      "today": "https://gstsandbox.charteredinfo.com/ (sandbox = test)",
+      "where": "TransactionAPIController.cs:3123 (eivital/dec/v1.04/auth), 3437 (eicore/dec/v1.03/Invoice)"
+    }
+  ]
+}

@@ -70,11 +70,12 @@
             "branding" => ("ok", "Applies to: Member and Admin panels - logo, colours, browser icon, footer and copyright. <span class=\"faint\">The login image and welcome line are not used by the panels yet.</span>"),
             "words" or "units" => ("ok", "Applies to: Member and Admin panels, wherever the term appears on screen."),
             "dashboard" => ("ok", "Applies to: the member home page shown after sign-in <span class=\"tech\">(Indextb.aspx)</span>."),
-            "menus" => ("ok", "Applies to: the panel side menu. Changes appear the next time a page is opened."),
+            "menus" => ("ok", "Applies to: the panel side menu. Admin and Member: changes appear the next time a page is opened. Franchise: at the next sign-in."),
+            "franchise" when !isAll => ("ok", "Applies to: the franchise panel - it keeps its own copy of the company in the company's <strong>inventory</strong> database. <span class=\"tech\">(M_CompanyMaster, M_LedgerMaster, M_ConfigMaster in the Inventory Module database)</span>"),
             "master" when !isAll => ("ok", "Applies to: all panels - the master record used to identify this company. <span class=\"tech\">(M_CompanyMasterNew)</span>"),
             "connections" when !isAll => ("ok", "Applies to: all panels - the databases opened for this company. <span class=\"tech\">(M_ConnectionMaster, read by Proc_GetConnection1)</span>"),
             "details" when !isAll =>("ok", "Applies to: all panels - bills, invoices, e-mails and page titles. <span class=\"tech\">(M_CompanyMaster in the company database)</span>"),
-            "websites" when !isAll => ("ok", "Applies to: Member and Admin panels - the company is identified by the website address the panel is opened on."),
+            "websites" when !isAll => ("ok", "Applies to: Member and Admin panels - the company is identified by the website address the panel is opened on. <span class=\"faint\">Franchise panel addresses are kept here already; the franchise panel reads them once its Super Admin reader is added.</span>"),
             _ => ((string?)null, (string?)null),
         };
     }
@@ -636,6 +637,17 @@
             }
             break;
 
+        case "franchise":
+            if (isAll)
+            {
+                <p class="card-pad muted">Franchise details belong to one company. Choose a company in “Company” on the left.</p>
+            }
+            else
+            {
+                <partial name="_Franchise" model="Model" />
+            }
+            break;
+
         case "branding":
             var bo = Model.Brand;
             var bd = Model.BrandDefault;
@@ -719,7 +731,7 @@
             var mp = Model.MenuPanel!;
             <div class="card-pad row" style="justify-content:space-between; border-bottom:1px solid var(--line)">
                 <div class="row">
-                    @foreach (var pp in MenuStore.Panels)
+                    @foreach (var pp in MenuStore.All)
                     {
                         <a class="btn sm @(pp.Key == mp.Key ? "" : "ghost")" href="/company/@c.Id/menus?panel=@pp.Key" aria-current="@(pp.Key == mp.Key ? "page" : null)">@pp.Name</a>
                     }
@@ -733,6 +745,18 @@
             {
                 <p class="card-pad muted">Menus are set for each company separately. Open a company to change its menus.</p>
                 break;
+            }
+            @if (Model.MenuProblem is not null)
+            {
+                <p class="card-pad"><span class="flash error" style="display:block;margin:0">@Model.MenuProblem</span></p>
+                break;
+            }
+            @if (mp.Inventory)
+            {
+                <p class="card-pad small muted" style="margin:0; padding-bottom:0">
+                    The franchise menu is kept in this company's <strong>inventory database</strong> <span class="tech">(Web_M_MenuMaster)</span>.
+                    Order is a whole number. The panel reads its menu at sign-in, so a change shows the next time a user signs in.
+                </p>
             }
             {
                 long.TryParse(Context.Request.Query["open"], out var openAid);
@@ -785,7 +809,7 @@
 
                 @if (Model.Menu.Count == 0)
                 {
-                    <p class="card-pad muted">This company has no @mp.Name.ToLowerInvariant() rows yet. Press “+ Add menu”.</p>
+                    <p class="card-pad muted">This company has no @mp.Name.ToLowerInvariant() rows yet.@(mp.Inventory ? "" : " Press “+ Add menu”.")</p>
                 }
                 else
                 {
@@ -793,6 +817,9 @@
                         @foreach (var top in tops)
                         {
                             var kids = top.ParentId == 0 && byParent.TryGetValue(top.MenuId, out var k) ? k : new List<MenuStore.MenuRow>();
+                            // The franchise menu has a second level (sub-items of a sub-item): list them right under their parent.
+                            if (mp.Inventory)
+                                kids = kids.SelectMany(kid => new[] { kid }.Concat(byParent.TryGetValue(kid.MenuId, out var gk) && kid.MenuId != top.MenuId ? gk : new List<MenuStore.MenuRow>())).ToList();
                             var open = top.AId == openAid || top.MenuId == addedId || kids.Any(x => x.AId == openAid || x.MenuId == addedId);
                             <section class="mgroup">
                                 @foreach (var m in new[] { top }.Concat(kids))
@@ -840,7 +867,7 @@
                                                 <input type="hidden" name="aid" value="@m.AId" />
                                                 <input type="hidden" name="shown" value="@(m.Shown ? "true" : "false")" />
                                                 <label class="field"><span>Name</span><input name="name" class="input" value="@m.MenuName" maxlength="@mp.NameMax" required /></label>
-                                                <label class="field"><span>Order</span><input name="order" class="input mono" value="@m.Hierar" maxlength="20" inputmode="decimal" /></label>
+                                                <label class="field"><span>Order</span><input name="order" class="input mono" value="@m.Hierar" maxlength="20" inputmode="@(mp.Inventory ? "numeric" : "decimal")" /></label>
                                                 <label class="field"><span>Page (link)</span><input name="link" class="input mono" value="@m.OnSelect" maxlength="@mp.LinkMax" placeholder="no link" /></label>
                                                 <button type="submit" class="btn sm">Save</button>
                                                 <button type="button" class="btn sm ghost" data-medit="e@(m.AId)">Cancel</button>

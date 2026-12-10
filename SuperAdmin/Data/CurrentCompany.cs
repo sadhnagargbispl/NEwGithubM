@@ -18,6 +18,8 @@ public static class CurrentCompany
             "Databases the panels open for this company (MLM and Inventory modules)."),
         ("details", "Company details", "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4",
             "Name, address, tax numbers and contact details printed on bills, invoices and e-mails."),
+        ("franchise", "Franchise details", "M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M8 20v-6h8v6M7.5 9a2 2 0 0 1-4.5 0M12 9a2 2 0 0 1-4.5 0M16.5 9a2 2 0 0 1-4.5 0M21 9a2 2 0 0 1-4.5 0",
+            "The franchise panel's own copy of the company in the Inventory database: company row, head office party and franchise settings."),
         ("websites", "Websites", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18",
             "Website addresses on which this company's panels open."),
         ("words", "Business Terms", "M4 7V4h16v3M9 20h6M12 4v16",

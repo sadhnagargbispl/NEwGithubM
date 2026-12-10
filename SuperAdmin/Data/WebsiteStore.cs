@@ -16,7 +16,7 @@ public sealed partial class WebsiteStore
     public WebsiteStore(Db db) => _db = db;
 
     public static readonly (string Key, string Name)[] Panels =
-        [("member", "Member panel (cPanel)"), ("admin", "Admin panel"), ("website", "Main website")];
+        [("member", "Member panel (cPanel)"), ("admin", "Admin panel"), ("franchise", "Franchise panel"), ("website", "Main website")];
 
     public sealed record Site(int HostID, int CompanyID, string Panel, string Host, bool IsActive, DateTime AddDate, string? AddedBy);
 
@@ -88,8 +88,15 @@ public sealed partial class WebsiteStore
             new { companyId, host }, tx);
         if (other is not null) return $"{host} is the website of company {other.Value.Id} {other.Value.Name}.";
 
-        await c.ExecuteAsync("INSERT INTO dbo.Cfg_CompanyHost (CompanyID, Panel, Host, AddedBy) VALUES (@companyId, @panel, @host, @by);",
-            new { companyId, panel, host, by }, tx);
+        try
+        {
+            await c.ExecuteAsync("INSERT INTO dbo.Cfg_CompanyHost (CompanyID, Panel, Host, AddedBy) VALUES (@companyId, @panel, @host, @by);",
+                new { companyId, panel, host, by }, tx);
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 547)   // CHECK constraint: master not updated yet
+        {
+            return $"The master database does not accept “{panel}” addresses yet - run SuperAdminConfig\\MASTER_SETUP.sql once (it adds the franchise panel).";
+        }
         await ConfigStore.LogAsync(c, tx, companyId, "website", $"{panel}:{host}", "add", null, host, by);
         await tx.CommitAsync(ct);
         return null;

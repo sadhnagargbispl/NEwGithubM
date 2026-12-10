@@ -46,7 +46,16 @@ public sealed class CompanyPageModel
     public IReadOnlyList<MasterStore.Connection> Connections { get; set; } = [];
     public IReadOnlyList<(int Id, string Name)> ConnectionTypes { get; set; } = [];
 
+    // Franchise details tab (the company's INVENTORY database). MLM Details = Company details,
+    // only to offer "fill from Company details". Typed = what was typed when a save was refused.
+    public CompanyDetailsStore.Details? InvDetails { get; set; }
+    public CompanyDetailsStore.Details? MlmDetails { get; set; }
+    public FranchiseStore.Section? Ledger { get; set; }
+    public FranchiseStore.Section? FConfig { get; set; }
+    public IReadOnlyDictionary<string, string>? FranchiseTyped { get; set; }   // "section:Column" → value
+
     // Menus tab
+    public string? MenuProblem { get; set; }   // franchise menu: the inventory database could not be read
     public MenuStore.Panel? MenuPanel { get; set; }
     public IReadOnlyList<MenuStore.MenuRow> Menu { get; set; } = [];
     public IReadOnlyList<MenuStore.MasterRow> MenuMissing { get; set; } = [];

@@ -447,11 +447,22 @@ BEGIN
         IsActive    bit            NOT NULL CONSTRAINT DF_Cfg_CompanyHost_IsActive DEFAULT (1),
         AddDate     datetime       NOT NULL CONSTRAINT DF_Cfg_CompanyHost_AddDate DEFAULT (GETDATE()),
         AddedBy     nvarchar(100)  NULL,
-        CONSTRAINT CK_Cfg_CompanyHost_Panel CHECK (Panel IN ('member', 'admin', 'website'))
+        CONSTRAINT CK_Cfg_CompanyHost_Panel CHECK (Panel IN ('member', 'admin', 'franchise', 'website'))
     );
     -- one address belongs to one company only
     CREATE UNIQUE INDEX UX_Cfg_CompanyHost_Host ON dbo.Cfg_CompanyHost (Host);
     CREATE INDEX IX_Cfg_CompanyHost_Company ON dbo.Cfg_CompanyHost (CompanyID, Panel);
+END
+GO
+-- 2026-12-10: the franchise panel can have its own website address too.
+-- Masters made before this date have the old check (member / admin / website only) - replace it.
+IF EXISTS (SELECT 1 FROM sys.check_constraints
+            WHERE name = 'CK_Cfg_CompanyHost_Panel' AND parent_object_id = OBJECT_ID('dbo.Cfg_CompanyHost')
+              AND definition NOT LIKE '%franchise%')
+BEGIN
+    ALTER TABLE dbo.Cfg_CompanyHost DROP CONSTRAINT CK_Cfg_CompanyHost_Panel;
+    ALTER TABLE dbo.Cfg_CompanyHost ADD CONSTRAINT CK_Cfg_CompanyHost_Panel CHECK (Panel IN ('member', 'admin', 'franchise', 'website'));
+    PRINT N'Cfg_CompanyHost: franchise panel added to the allowed panels.';
 END
 GO
 GO

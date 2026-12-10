@@ -70,6 +70,8 @@ builder.Services.AddScoped<MasterStore>();
 builder.Services.AddScoped<DashboardStore>();
 builder.Services.AddScoped<WebsiteStore>();
 builder.Services.AddScoped<DatabaseNamesStore>();
+builder.Services.AddScoped<CompanyDb>();
+builder.Services.AddScoped<FranchiseStore>();
 builder.Services.AddSingleton<SettingsCatalog>();
 
 var app = builder.Build();
