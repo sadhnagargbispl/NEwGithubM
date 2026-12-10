@@ -3,6 +3,10 @@
     ViewData["Title"] = "Database names";
     var f = Model.Form;
     var res = Model.Result;
+    // the chosen company's databases, plus any ticked one that is not in its list (so it is not lost)
+    var dbList = (Model.Companies.FirstOrDefault(x => x.Id == f.CompanyId)?.Databases ?? []).ToList();
+    dbList.AddRange(f.Db.Where(n => !dbList.Any(d => d.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
+                        .Select(n => new SuperAdmin.Data.DatabaseNamesStore.DbItem(n, "")));
 }
 <div class="page-head">
     <div>
@@ -21,6 +25,28 @@
 <form method="post" asp-antiforgery="true" action="/tools/database-names/check" class="card card-pad stack" style="margin-top:16px" autocomplete="off">
     <div class="details-grid">
         <label class="field">
+            <span>Company (whose databases to fix)</span>
+            <select name="CompanyId" id="dn-company" class="input">
+                <option value="">- choose -</option>
+                @foreach (var c in Model.Companies)
+                {
+                    <option value="@c.Id" selected="@(c.Id == f.CompanyId)">@c.Id · @c.Name@(c.MainDb is { } m1 ? $" ({m1})" : " (no database set)")</option>
+                }
+            </select>
+            <span class="faint small">Fills New name, Databases, SQL server and Login from its Database connections.</span>
+        </label>
+        <label class="field">
+            <span>Copied from (old company)</span>
+            <select name="SourceId" id="dn-source" class="input">
+                <option value="">- choose -</option>
+                @foreach (var c in Model.Companies.Where(x => x.MainDb is not null))
+                {
+                    <option value="@c.Id" selected="@(c.Id == f.SourceId)">@c.Id · @c.Name (@c.MainDb)</option>
+                }
+            </select>
+            <span class="faint small">Fills Old name - the name that will be replaced.</span>
+        </label>
+        <label class="field">
             <span>Old name (copied from)</span>
             <input name="OldName" class="input mono" value="@f.OldName" maxlength="100" required placeholder="pulstya" autocapitalize="off" spellcheck="false" />
         </label>
@@ -28,11 +54,27 @@
             <span>New name (this company)</span>
             <input name="NewName" class="input mono" value="@f.NewName" maxlength="100" required placeholder="harbalworld" autocapitalize="off" spellcheck="false" />
         </label>
-        <label class="field wide">
+        <div class="field wide">
             <span>Databases to fix</span>
-            <input name="Databases" class="input mono" value="@f.Databases" maxlength="2000" required placeholder="harbalworld, harbalworldinv, harbalworldselect, harbalworldinvselect" autocapitalize="off" spellcheck="false" />
-            <span class="faint small">The new company's databases, separated by commas.</span>
-        </label>
+            <div id="dn-dbs" class="row" style="gap:6px 18px; flex-wrap:wrap; min-height:24px">
+                @foreach (var d in dbList)
+                {
+                    <label class="row small" style="gap:6px"><input type="checkbox" name="Db" value="@d.Name" checked="@f.Db.Contains(d.Name, StringComparer.OrdinalIgnoreCase)" /> <span class="mono">@d.Name</span> <span class="faint">@d.Kind</span></label>
+                }
+                @if (dbList.Count == 0) { <span class="faint small">Choose the company above - its MLM, Inventory and select databases show here.</span> }
+            </div>
+            <input name="Databases" class="input mono" value="@f.Databases" maxlength="2000" placeholder="Other databases (optional), separated by commas" autocapitalize="off" spellcheck="false" style="margin-top:6px" />
+            <span class="faint small">Tick the databases to fix. Only the ticked ones are changed.</span>
+        </div>
+        <div class="field wide">
+            <span>Objects to fix</span>
+            <div class="row" style="gap:6px 18px; flex-wrap:wrap">
+                @foreach (var k in SuperAdmin.Data.DatabaseNamesStore.ObjectKinds)
+                {
+                    <label class="row small" style="gap:6px"><input type="checkbox" name="Kinds" value="@k.Key" checked="@f.Kinds.Contains(k.Key)" /> @k.Label</label>
+                }
+            </div>
+        </div>
         <label class="field">
             <span>SQL server</span>
             <input name="Server" class="input mono" value="@f.Server" maxlength="260" required autocapitalize="off" spellcheck="false" />
@@ -54,6 +96,35 @@
                 data-confirm="The database names inside the stored procedures, views, functions and triggers of these databases will be rewritten. Run Check first and review the list before applying.">Apply</button>
     </div>
 </form>
+<script>
+    (function () {
+        // id -> databases of each company (no passwords). The boxes stay editable after filling.
+        var cos = @Json.Serialize(Model.Companies.ToDictionary(x => x.Id.ToString(), x => new { db = x.MainDb, dbs = x.Databases.Select(d => new { name = d.Name, kind = d.Kind }), server = x.Server, login = x.Login }));
+        var form = document.getElementById('dn-company').form;
+        function set(name, v) { if (v) form.elements[name].value = v; }
+        function showDbs(list) {
+            var box = document.getElementById('dn-dbs'); box.textContent = '';
+            if (!list.length) { var e = document.createElement('span'); e.className = 'faint small'; e.textContent = 'No database in Database connections - type them in the box below.'; box.appendChild(e); return; }
+            list.forEach(function (d) {
+                var l = document.createElement('label'); l.className = 'row small'; l.style.gap = '6px';
+                var cb = document.createElement('input'); cb.type = 'checkbox'; cb.name = 'Db'; cb.value = d.name; cb.checked = true;
+                var n = document.createElement('span'); n.className = 'mono'; n.textContent = d.name;
+                var k = document.createElement('span'); k.className = 'faint'; k.textContent = d.kind;
+                l.append(cb, ' ', n, ' ', k); box.appendChild(l);
+            });
+        }
+        document.getElementById('dn-company').addEventListener('change', function () {
+            var c = cos[this.value]; if (!c) { showDbs([]); return; }
+            form.elements['NewName'].value = c.db || '';
+            showDbs(c.dbs || []);
+            set('Server', c.server); form.elements['Login'].value = c.login || '';
+            if (!c.db) sa.toast('This company has no database in Database connections - type the names yourself.', 'error');
+        });
+        document.getElementById('dn-source').addEventListener('change', function () {
+            var c = cos[this.value]; if (c && c.db) form.elements['OldName'].value = c.db;
+        });
+    })();
+</script>
 
 @if (res is not null)
 {

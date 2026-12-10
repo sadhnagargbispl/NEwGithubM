@@ -23,7 +23,17 @@ public sealed partial class DatabaseNamesStore
     private readonly Db _db;
     public DatabaseNamesStore(Db db) => _db = db;
 
-    public sealed record Request(string Server, string Login, string Password, IReadOnlyList<string> Databases, string OldName, string NewName);
+    public sealed record Request(string Server, string Login, string Password, IReadOnlyList<string> Databases, string OldName, string NewName,
+                                 IReadOnlyList<string>? Kinds = null);
+
+    /// <summary>The object kinds that can be chosen on the page, and the sys.objects types each one covers.</summary>
+    public static readonly (string Key, string Label, string[] Types)[] ObjectKinds =
+    [
+        ("P", "Stored procedures", ["P"]),
+        ("V", "Views", ["V"]),
+        ("FN", "Functions", ["FN", "IF", "TF"]),
+        ("TR", "Triggers", ["TR"]),
+    ];
 
     public sealed class DbResult
     {
@@ -56,6 +66,65 @@ public sealed partial class DatabaseNamesStore
     [GeneratedRegex(@"^[A-Za-z0-9.\-]{1,200}(\\[A-Za-z0-9_$\-]{1,50})?(,\d{1,5})?$")] private static partial Regex ServerRx();
     [GeneratedRegex(@"(?i)^CREATE\s+(PROCEDURE|PROC|VIEW|FUNCTION|TRIGGER)\b")] private static partial Regex CreateRx();
 
+    /// <summary>A company and its databases (from M_ConnectionMaster) - to fill the form. No passwords.</summary>
+    public sealed class CompanyDbs
+    {
+        public int Id { get; init; }
+        public string Name { get; init; } = "";
+        public string? Server { get; set; }
+        public string? Login { get; set; }
+        public string? MainDb { get; set; }              // the MLM Module database = the company's "name" in SQL
+        public List<DbItem> Databases { get; } = [];     // MLM + Inventory + their "...select" copies found on the server
+    }
+
+    /// <summary>One database of a company: its name and what it is ("MLM Module", "Inventory Module", "MLM Module - select").</summary>
+    public sealed record DbItem(string Name, string Kind);
+
+    /// <summary>Every company with its connection databases. A "...select" copy of each is added when it exists on the master's server.</summary>
+    public async Task<IReadOnlyList<CompanyDbs>> CompaniesAsync(CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var rows = (await c.QueryAsync<(int Id, string? Name, int TypeId, string? Server, string? Login, string? Db)>("""
+            SELECT m.ID, LTRIM(RTRIM(m.Name)), ISNULL(k.ConnTypeID, 1), LTRIM(RTRIM(k.DataSource)), LTRIM(RTRIM(k.UserId)), LTRIM(RTRIM(k.DatabaseName))
+              FROM dbo.M_CompanyMasterNew m
+              LEFT JOIN dbo.M_ConnectionMaster k ON k.CompanyID = m.ID
+             ORDER BY m.ID DESC, ISNULL(k.ConnTypeID, 1), k.ID;
+            """)).AsList();
+
+        // connection type names as the Database connections page shows them
+        var typeNames = new Dictionary<int, string> { [1] = "MLM Module", [2] = "Inventory Module" };
+        if (await c.ExecuteScalarAsync<int?>("SELECT OBJECT_ID('dbo.MstConnectionTypeMaster');") is not null)
+            foreach (var (id, name) in await c.QueryAsync<(int, string)>("SELECT Id, LTRIM(RTRIM(Type)) FROM dbo.MstConnectionTypeMaster;"))
+                typeNames[id] = name;
+
+        HashSet<string> onServer;
+        try { onServer = new((await c.QueryAsync<string>("SELECT name FROM sys.databases WHERE database_id > 4;")), StringComparer.OrdinalIgnoreCase); }
+        catch (SqlException) { onServer = new(StringComparer.OrdinalIgnoreCase); }
+        static string Key(string? s) => (s ?? "").Replace(" ", "").ToLowerInvariant();
+        var masterServer = Key(_db.Server);
+
+        var list = new List<CompanyDbs>();
+        foreach (var g in rows.GroupBy(r => r.Id))
+        {
+            var co = new CompanyDbs { Id = g.Key, Name = g.First().Name ?? "" };
+            foreach (var r in g.Where(r => !string.IsNullOrEmpty(r.Db) && DbNameRx().IsMatch(r.Db!)))
+            {
+                co.Server ??= r.Server;
+                co.Login ??= r.Login;
+                if (r.TypeId == 1) co.MainDb ??= r.Db;
+                if (!co.Databases.Any(x => x.Name.Equals(r.Db, StringComparison.OrdinalIgnoreCase)))
+                    co.Databases.Add(new(r.Db!, typeNames.TryGetValue(r.TypeId, out var tn) ? tn : $"Type {r.TypeId}"));
+            }
+            co.MainDb ??= co.Databases.FirstOrDefault()?.Name;
+            if (Key(co.Server) == masterServer)
+                foreach (var d in co.Databases.ToList())
+                    if (onServer.TryGetValue(d.Name + "select", out var sel) && !co.Databases.Any(x => x.Name.Equals(sel, StringComparison.OrdinalIgnoreCase)))
+                        co.Databases.Add(new(sel, d.Kind + " - select"));
+            list.Add(co);
+        }
+        return list;
+    }
+
     public static IReadOnlyList<string> ParseDatabases(string? text) =>
         (text ?? "").Split([',', ';', '\n', '\r', ' ', '/', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -74,6 +143,10 @@ public sealed partial class DatabaseNamesStore
         if (!NameRx().IsMatch(oldName)) res.Errors.Add("Old name: letters, digits and _ only (e.g. pulstya).");
         if (!NameRx().IsMatch(newName)) res.Errors.Add("New name: letters, digits and _ only (e.g. harbalworld).");
         if (string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase)) res.Errors.Add("Old and new name are the same.");
+        // no choice sent = all kinds (as before)
+        var types = ObjectKinds.Where(k => r.Kinds is null || r.Kinds.Contains(k.Key, StringComparer.OrdinalIgnoreCase))
+                               .SelectMany(k => k.Types).ToArray();
+        if (types.Length == 0) res.Errors.Add("Tick at least one of: stored procedures, views, functions, triggers.");
         if (res.Errors.Count > 0) return res;
 
         // pulstya, pulstyainv, [pulstyaselect] ... used as a DATABASE name, i.e. the first part of a
@@ -99,16 +172,17 @@ public sealed partial class DatabaseNamesStore
                 await c.OpenAsync(ct);
                 d.Opened = true;
                 d.Encrypted = await c.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM sys.objects o WHERE o.type IN ('P','V','FN','IF','TF','TR') AND o.is_ms_shipped = 0 AND OBJECTPROPERTY(o.object_id, 'IsEncrypted') = 1;");
+                    "SELECT COUNT(*) FROM sys.objects o WHERE o.type IN @types AND o.is_ms_shipped = 0 AND OBJECTPROPERTY(o.object_id, 'IsEncrypted') = 1;",
+                    new { types });
                 var mods = (await c.QueryAsync<(string Schema, string Name, string Type, string Definition, bool Qi, bool AnsiNulls)>(
                     """
                     SELECT s.name, o.name, o.type_desc, m.definition, m.uses_quoted_identifier, m.uses_ansi_nulls
                       FROM sys.sql_modules m
                       JOIN sys.objects o ON o.object_id = m.object_id
                       JOIN sys.schemas s ON s.schema_id = o.schema_id
-                     WHERE o.type IN ('P','V','FN','IF','TF','TR') AND o.is_ms_shipped = 0
+                     WHERE o.type IN @types AND o.is_ms_shipped = 0
                        AND m.definition LIKE '%' + @old + '%';
-                    """, new { old = oldName })).ToList();
+                    """, new { old = oldName, types })).ToList();
                 d.Objects = mods.Count;
 
                 await using var tx = c.BeginTransaction();
