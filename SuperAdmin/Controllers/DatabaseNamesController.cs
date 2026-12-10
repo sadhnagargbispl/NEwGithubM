@@ -41,7 +41,7 @@ public sealed class DatabaseNamesController : Controller
             DatabaseNamesStore.ParseDatabases(string.Join(",", Db.Append(Databases)));
 
         public DatabaseNamesStore.Request ToRequest() =>
-            new(Server, Login, Password, AllDatabases(), OldName, NewName, Kinds);
+            new(Server, Login, Password, AllDatabases(), OldName, NewName, Kinds, CompanyId);
     }
 
     public sealed class PageModel

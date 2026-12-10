@@ -24,7 +24,7 @@ public sealed partial class DatabaseNamesStore
     public DatabaseNamesStore(Db db) => _db = db;
 
     public sealed record Request(string Server, string Login, string Password, IReadOnlyList<string> Databases, string OldName, string NewName,
-                                 IReadOnlyList<string>? Kinds = null);
+                                 IReadOnlyList<string>? Kinds = null, int? CompanyId = null);
 
     /// <summary>The object kinds that can be chosen on the page, and the sys.objects types each one covers.</summary>
     public static readonly (string Key, string Label, string[] Types)[] ObjectKinds =
@@ -233,9 +233,16 @@ public sealed partial class DatabaseNamesStore
             res.Applied = true;
             var summary = string.Join("; ", res.Databases.Where(x => x.Committed).Select(x => $"{x.Database}: {x.Changed} objects, {x.References} refs"));
             await using var m = await _db.OpenAsync(ct);
+            // Log under the company whose databases these are - not 0 ("All companies"), which every company's log shows.
+            // No company chosen: the company whose connection uses one of the fixed databases; none found = 0.
+            var fixedDbs = res.Databases.Where(x => x.Committed).Select(x => x.Database).ToArray();
+            var companyId = r.CompanyId is > 0 ? r.CompanyId.Value
+                : await m.ExecuteScalarAsync<int?>(
+                    "SELECT TOP 1 CompanyID FROM dbo.M_ConnectionMaster WHERE LTRIM(RTRIM(DatabaseName)) IN @fixedDbs ORDER BY ISNULL(ConnTypeID, 1), ID;",
+                    new { fixedDbs }) ?? 0;
             await m.ExecuteAsync(
-                "INSERT INTO dbo.Cfg_ChangeLog (CompanyID, Area, ItemKey, Action, OldValue, NewValue, ChangedBy) VALUES (0, 'database', @key, 'rename', @old, @summary, @by);",
-                new { key = $"names:{oldName}->{newName}", old = oldName, summary = newName + " · " + summary, by });
+                "INSERT INTO dbo.Cfg_ChangeLog (CompanyID, Area, ItemKey, Action, OldValue, NewValue, ChangedBy) VALUES (@companyId, 'database', @key, 'rename', @old, @summary, @by);",
+                new { companyId, key = $"names:{oldName}->{newName}", old = oldName, summary = newName + " · " + summary, by });
         }
         return res;
     }
